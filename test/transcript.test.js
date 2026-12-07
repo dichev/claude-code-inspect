@@ -50,6 +50,23 @@ describe('flatten — encrypted thinking', () => {
     const turns = flatten([assistant([{ type: 'thinking', thinking: '' }, { type: 'thinking', thinking: '  ' }, { type: 'thinking', thinking: 'out loud' }])])
     expect(turns[0].blocks).toEqual([{ type: 'thinking', redacted: 2 }, { type: 'thinking', thinking: 'out loud' }])
   })
+
+  it('sizes thinking as the reply output less its text and tool calls, across the records of one reply', () => {
+    const record = (uuid, content) => ({ ...assistant(content), uuid, message: { id: 'm1', role: 'assistant', content, usage: { output_tokens: 500 } } })
+    const text = 'a short answer'
+    const call = { type: 'tool_use', id: 't1', name: 'Write', input: { content: 'line "one"\nline two' } }
+    const turns = flatten([record('a1', [{ type: 'thinking', thinking: '' }]), record('a2', [{ type: 'text', text }]), record('a3', [call])])
+    const written = countTokens('Write\ncontent line "one"\nline two')
+    expect(turns[0].blocks[0].tokens).toBe(500 - countTokens(text) - written)
+    expect(turns[2].blocks[0].tokens).toBe(written) // the call's own, on a copy: the record stays as logged
+    expect(call.tokens).toBeUndefined()
+  })
+
+  it('leaves several thinking blocks of one reply unsized', () => {
+    const content = [{ type: 'thinking', thinking: '' }, { type: 'text', text: 'x' }, { type: 'thinking', thinking: '' }]
+    const turns = flatten([{ ...assistant(content), message: { id: 'm1', role: 'assistant', content, usage: { output_tokens: 500 } } }])
+    expect(turns[0].blocks.filter(b => b.tokens != null)).toEqual([])
+  })
 })
 
 describe('flatten — tool call and thinking durations', () => {
@@ -62,6 +79,11 @@ describe('flatten — tool call and thinking durations', () => {
     const turns = flatten([prompt, thinking, call, result])
     expect(turns[1].blocks[0].duration).toBe(12_000)
     expect(turns[2].blocks[0].duration).toBe(3_000)
+  })
+
+  it('times encrypted thinking the same way', () => {
+    const encrypted = { ...thinking, message: { role: 'assistant', content: [{ type: 'thinking', thinking: '', signature: 'sig==' }] } }
+    expect(flatten([prompt, encrypted])[1].blocks[0]).toEqual({ type: 'thinking', redacted: 1, duration: 12_000 })
   })
 
   it('leaves them untimed with nothing to measure from', () => {

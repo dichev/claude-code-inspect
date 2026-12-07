@@ -38,7 +38,8 @@ function size(text) {
   const n = countTokens(text)
   return n > 0 ? ` (~${fmtCompact(n)} tokens)` : ''
 }
-const took = ms => ms >= 1000 ? ` · ${fmtDuration(ms)}` : ''
+// The view's right column of a thinking or tool call row: its time, then the output tokens it wrote
+const outputStats = b => `${b.duration >= 1000 ? ` · ${fmtDuration(b.duration)}` : ''}${b.tokens > 0 ? ` · ~${fmtCompact(b.tokens)} output tokens` : ''}`
 
 // A listing's entries by name and size, in place of its text cut off after the first few
 function renderItems({ intro, items, outro }, fence) {
@@ -60,11 +61,13 @@ function renderBlock(b, model, cut) {
     return cmd ? renderCommand(cmd, fence) : cut(b.text || '')
   }
   if (b.type === 'structured_output') return `StructuredOutput:\n${fence(JSON.stringify(b.data, null, 2), 'json')}`
-  if (b.type === 'thinking') return b.redacted ? `_Thinking (encrypted${b.redacted > 1 ? ` · ${b.redacted}` : ''})_` : `Thinking${took(b.duration)}:\n${fence(b.thinking)}`
+  if (b.type === 'thinking') {
+    return b.redacted ? `_Thinking (encrypted${b.redacted > 1 ? ` · ${b.redacted}` : ''})${outputStats(b)}_` : `Thinking${outputStats(b)}:\n${fence(b.thinking)}`
+  }
   if (b.type === 'tool_use') {
     const tail = b.result ? `\n${b.result.is_error ? 'error' : 'result'}:\n${fence(resultText(b.result))}` : ''
     const title = toolSummary(b.name, b.input)
-    return `[${title}${took(b.duration)}]\n${fence(JSON.stringify(b.input, null, 2), 'json')}${tail}`
+    return `[${title}${outputStats(b)}]\n${fence(JSON.stringify(b.input, null, 2), 'json')}${tail}`
   }
   if (b.type === 'advisor_tool_result') return `_${advisorTitle(b)}_\n${fence(safeJson(b.content), 'json')}`
   if (b.type === 'tool_result') return `${b.is_error ? 'error' : 'result'}:\n${fence(resultText(b))}`

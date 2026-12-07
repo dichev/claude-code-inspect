@@ -204,6 +204,7 @@ button.msg-summary:hover { color: var(--text); background: var(--bg-elev-2); bor
 .assistant-card-body {
   border-radius: 6px;
   padding: 5px 10px;
+  margin-right: -10px; /* its padding past the header's edge, so the rows' counts line up with the header's time */
   background: var(--bg-elev);
   display: flex;
   flex-direction: column;
@@ -229,7 +230,7 @@ button.msg-summary:hover { color: var(--text); background: var(--bg-elev-2); bor
     padding: 5px 10px;
     align-self: stretch;
     text-align: left;
-    margin: 0;
+    margin: 0 -10px 0 0; /* past the header's edge like Claude's card */
   }
   & .block-command + .block-text { margin-top: 4px; }
 }
@@ -428,12 +429,14 @@ button.msg-summary:hover { color: var(--text); background: var(--bg-elev-2); bor
 /* Nested tool rows cancel the aux-body's right padding so their counts line up with the strips'. */
 .instruction-file .instruction-file { border-left: none; padding-left: 0; margin-left: 0; margin-right: -8px; }
 .aux-body:has(> .instruction-file:first-child) { padding-top: 0; }
-.instruction-file .aux-toggle, .aux-toggle:has(> .instruction-tokens, > .aux-duration) { display: flex; width: 100%; align-items: baseline; }
+.instruction-file .aux-toggle, .aux-toggle:has(> .instruction-tokens, > .aux-stats), .aux-label:has(> .aux-stats) { display: flex; width: 100%; align-items: baseline; }
 .instruction-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .instruction-tokens { margin-left: auto; color: var(--text-faint); white-space: nowrap; }
-.aux-duration { margin-left: auto; padding-left: 10px; color: var(--text-faint); white-space: nowrap; }
-.aux-duration.instant { opacity: 0.4; }
-
+/* A thinking or tool call row's time and size: right-aligned columns of a fixed width, lined up row to row */
+.aux-stats { margin-left: auto; display: flex; color: var(--text-faint); white-space: nowrap; }
+.aux-stats > * { box-sizing: content-box; width: 7ch; padding-left: 10px; text-align: right; }
+.aux-stats > .instant { opacity: 0.4; }
+.approx-dim { opacity: 0.4; }
 /* Summed token total under a run of instruction files: a rule over the right-aligned figure. */
 .instruction-total { display: flex; font-size: calc(11px * var(--font-scale, 1)); }
 .instruction-total .instruction-tokens {

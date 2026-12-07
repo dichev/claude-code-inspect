@@ -5,7 +5,7 @@ import { fmtCompact, fmtDuration, plural } from '../../utils/formatting'
 import { countTokens } from '../../../shared/tokenizer/claudeTokenizer.js'
 import { groupTurns, turnCategory, isReply, systemGroups, mcpGroupParts, latestServers, blockTokens, cycleDurations, tokenPoints, branchPoint, currentModel, rowIndex, unloggedRequestsVersion } from './transcript.js'
 import { toolSummary, advisorTitle, parseCommand, interruptLabel, isClearTurn, instructionTitle, stripTint, compactTitleParts, rewindTitle, persistedOutput, attachmentView, hasText, isCounted, safeJson, SIDE_NOTE } from './labels.js'
-import ApproxTokens from './ApproxTokens.jsx'
+import ApproxTokens, { ApproxValue } from './ApproxTokens.jsx'
 import McpConnections, { McpTitle } from './McpConnections.jsx'
 import { ExpandAllContext, useCollapsed } from './useCollapsed.js'
 import Divider from '../../ui/Divider.jsx'
@@ -305,6 +305,7 @@ function AssistantCard({ turns, point, index, duration, showAuthor = true }) {
   )
 }
 
+// `speaker` marks a turn injected mid-cycle, among Claude's tool calls: its rows go without a total
 function TurnRow({ turn, hidden = false, speaker = null }) {
   const contextBlocks = [], otherBlocks = []
   const groupAttachments = turn.role === 'user'
@@ -322,7 +323,7 @@ function TurnRow({ turn, hidden = false, speaker = null }) {
           </Collapsible>
         )}
         {otherBlocks.map((b, i) => <Block key={i} block={b} speaker={speaker} ts={turn.ts} />)}
-        {instructions.length > 1 && <TotalTokens tokens={instructions.reduce((sum, b) => sum + blockTokens(b), 0)} />}
+        {!speaker && instructions.length > 1 && <TotalTokens tokens={instructions.reduce((sum, b) => sum + blockTokens(b), 0)} />}
       </div>
     </div>
   )
@@ -355,12 +356,12 @@ function Block({ block, speaker = null, ts = null }) {
   }
   if (block.type === 'structured_output') return <><Label title="StructuredOutput" /><JsonBlock value={block.data} /></>
   if (block.type === 'thinking') {
-    if (block.redacted) return <Label title={`Thinking (encrypted${block.redacted > 1 ? ` · ${block.redacted}` : ''})`} />
-    return <Collapsible title="Thinking" defaultOpen={false} time={ts} duration={block.duration}><pre>{block.thinking}</pre></Collapsible>
+    if (block.redacted) return <Label title={`Thinking (encrypted${block.redacted > 1 ? ` · ${block.redacted}` : ''})`} stats={<OutputStats block={block} time={ts} />} />
+    return <Collapsible title="Thinking" defaultOpen={false} stats={<OutputStats block={block} time={ts} />}><pre>{block.thinking}</pre></Collapsible>
   }
   if (block.type === 'tool_use') {
     return (
-      <Collapsible title={toolSummary(block.name, block.input)} defaultOpen={false} time={ts} duration={block.duration}>
+      <Collapsible title={toolSummary(block.name, block.input)} defaultOpen={false} stats={<OutputStats block={block} time={ts} />}>
         <JsonBlock value={block.input} />
         {block.result && <Block block={block.result} />}
       </Collapsible>
@@ -431,15 +432,18 @@ function Attachment({ att, rendered, folded = true, unsent = false, speaker = nu
 
 const said = (speaker, title) => speaker ? <><span className="aux-speaker">{speaker}: </span>{title}</> : title
 
-function Label({ title, className }) {
+function Label({ title, className, stats = null }) {
   return (
     <div className={`aux ${className || ''}`}>
-      <span className="aux-label"><span className="aux-chevron">•</span><span>{title}</span></span>
+      <span className="aux-label">
+        <span className="aux-chevron">•</span><span>{title}</span>
+        {stats}
+      </span>
     </div>
   )
 }
 
-function Collapsible({ title, children, className, defaultOpen = true, tokens, time = null, duration }) {
+function Collapsible({ title, children, className, defaultOpen = true, tokens, stats = null }) {
   const [open, setOpen] = useCollapsed(defaultOpen)
   return (
     <div className={`aux ${className || ''}`}>
@@ -447,10 +451,21 @@ function Collapsible({ title, children, className, defaultOpen = true, tokens, t
         <span className="aux-chevron">{open ? '▾' : '▸'}</span>
         <span>{title}</span>
         <ApproxTokens tokens={tokens} />
-        {duration >= 0 && <span className={`aux-duration${duration < 1000 ? ' instant' : ''}`} data-tooltip-content={format(time, 'HH:mm:ss')}>{fmtElapsed(duration)}</span>}
+        {stats}
       </button>
       {open && <div className="aux-body">{children}</div>}
     </div>
+  )
+}
+
+// A thinking or tool call row's right columns: how long it took, then what it wrote of the reply. Each keeps its place when empty
+function OutputStats({ block: { duration, tokens }, time }) {
+  const timed = duration >= 0
+  return (
+    <span className="aux-stats">
+      <span className={timed && duration < 1000 ? 'instant' : undefined} data-tooltip-content={timed ? format(time, 'HH:mm:ss') : null}>{timed && fmtElapsed(duration)}</span>
+      <span data-tooltip-content={tokens > 0 ? 'Approx. output tokens' : null}>{tokens > 0 && <ApproxValue tokens={tokens} />}</span>
+    </span>
   )
 }
 

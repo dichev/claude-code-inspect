@@ -215,7 +215,7 @@ export function flatten(items, { loop = [], side = [], compacts = [], mcp = [] }
     const msg = it.message || {}
     // A thinking record is logged once the thinking ends, so it ran since the previous record
     const blocks = collapseRedactedThinking(normalizeContent(msg.content))
-      .map(b => b.type === 'thinking' && !b.redacted ? { ...b, duration: elapsed(prevTs, ts) } : b)
+      .map(b => b.type === 'thinking' ? { ...b, duration: elapsed(prevTs, ts) } : b)
       .filter(b => !(b.type === 'server_tool_use' && b.name === 'advisor')) // its result's row shows the call
       .map(b => b.type === 'advisor_tool_result' ? { ...b, run: advisorRun(msg, advisorCalls) } : b)
     if (blocks.length === 0) continue
@@ -255,6 +255,7 @@ export function flatten(items, { loop = [], side = [], compacts = [], mcp = [] }
       blocks
     })
   }
+  sizeOutput(turns)
   // A result whose call lies outside the loaded period (e.g. before midnight) has nothing to merge into — it stays its own row.
   const calls = new Set(turns.flatMap(t => t.blocks.filter(b => b.type === 'tool_use').map(b => b.id)))
   // An answer in the form an SDK app asked for is Claude's reply, given through a tool call whose result only confirms it
@@ -336,6 +337,21 @@ function collapseRedactedThinking(blocks) {
   }
   return out
 }
+
+// What each tool call wrote of its reply's output tokens, and the thinking what's left: it has no usage of its own, its logged text is at most a summary
+function sizeOutput(turns) {
+  for (const t of turns) t.blocks = t.blocks.map(b => b.type === 'tool_use' || b.type === 'server_tool_use' ? { ...b, tokens: callTokens(b) } : b) // a copy: the JSONL tab shows the record
+  for (const records of Object.values(Object.groupBy(turns.filter(t => t.msgId), t => t.msgId))) {
+    const blocks   = records.flatMap(t => t.blocks)
+    const thinking = blocks.filter(b => b.type === 'thinking')
+    const output   = Math.max(...records.map(t => t.usage?.output_tokens ?? 0)) // a split reply repeats its usage
+    if (thinking.length !== 1 || !output) continue
+    thinking[0].tokens = Math.max(0, output - blocks.reduce((n, b) => n + (b.type === 'text' ? countTokens(b.text) : b.tokens ?? 0), 0))
+  }
+}
+
+// The model writes a tool's string arguments raw, not JSON-escaped — escaping a big Write would swallow the thinking
+const callTokens = b => countTokens([b.name, ...Object.entries(b.input ?? {}).map(([k, v]) => `${k} ${typeof v === 'string' ? v : JSON.stringify(v)}`)].join('\n'))
 
 // The advisor's model and tokens are logged only in its reply's usage iterations: the k-th advisor_message for the k-th result
 function advisorRun(msg, seen) {
