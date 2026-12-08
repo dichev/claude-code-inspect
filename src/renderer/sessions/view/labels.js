@@ -247,6 +247,9 @@ export const isCounted = b => b.type === 'attachment' && !b.unsent && hasText(bl
 // An attachment only ever lists deferred tools
 const TOOL_KINDS = { 'System Tools': 'system', 'MCP Tools': 'MCP', 'Deferred Tools': 'deferred' }
 
+// What a skill or agent listing's blocks count, a strip's in its type
+const listings = blocks => blocks.map(b => b.it?.memory_type ?? blockView(b).title.trim()).join(', ')
+
 // The one-line summary of a System row's group; the view titles a group with servers from their statuses instead
 const GROUP_TITLES = {
   prompt: blocks => {
@@ -266,7 +269,8 @@ const GROUP_TITLES = {
   },
   mcp: () => 'MCP instructions',
   memory: blocks => `Memory files: ${plural(blocks.length, 'file')}`,
-  listings: blocks => `Skills & agents: ${blocks.map(b => b.it?.memory_type ?? blockView(b).title.trim()).join(', ')}`,
+  skills: blocks => `Skills: ${listings(blocks)}`,
+  agents: blocks => `Agents: ${listings(blocks)}`,
   context: blocks => {
     const sent = blocks.filter(b => b.type === 'instruction' || isCounted(b))
     return `Session context: ${[...new Set(sent.map(b => (b.it?.file_path ?? humanize(b.attachment.type)).toLowerCase()))].join(', ')}`

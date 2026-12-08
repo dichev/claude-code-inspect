@@ -383,8 +383,8 @@ const isConversation = t => ['user', 'assistant', 'tool'].includes(t.role) && !i
 
 export const blockTokens = b => b.type === 'instruction' ? countTokens(b.it.content) : isCounted(b) ? countTokens(blockView(b).body) : 0
 
-const STRIP_GROUPS = { 'System Prompt': 'prompt', 'System Tools': 'tools', 'MCP Tools': 'tools', 'Deferred Tools': 'tools', 'MCP Instructions': 'mcp', Skills: 'listings', 'Agent Types': 'listings' }
-const ATTACHMENT_GROUPS = { output_style: 'prompt', output_style_instructions: 'prompt', deferred_tools_delta: 'tools', mcp_instructions_delta: 'mcp', instructions: 'memory', nested_memory: 'memory', skill_listing: 'listings', agent_listing_delta: 'listings' }
+const STRIP_GROUPS = { 'System Prompt': 'prompt', 'System Tools': 'tools', 'MCP Tools': 'tools', 'Deferred Tools': 'tools', 'MCP Instructions': 'mcp', Skills: 'skills', 'Agent Types': 'agents' }
+const ATTACHMENT_GROUPS = { output_style: 'prompt', output_style_instructions: 'prompt', deferred_tools_delta: 'tools', mcp_instructions_delta: 'mcp', instructions: 'memory', nested_memory: 'memory', skill_listing: 'skills', agent_listing_delta: 'agents' }
 
 export const groupOf = b => {
   if (b.type === 'mcp') return 'mcp'
@@ -394,7 +394,7 @@ export const groupOf = b => {
 }
 
 // In request order (system → tools → messages)
-const GROUP_ORDER = ['prompt', 'tools', 'mcp', 'memory', 'listings', 'context']
+const GROUP_ORDER = ['prompt', 'tools', 'mcp', 'memory', 'skills', 'agents', 'context']
 
 // What a System row lists — the requests' strips, MCP servers and counted context — folded by what each one is.
 // Attachments the model never read stay in the row's own fold unless the session's context is there to take them.

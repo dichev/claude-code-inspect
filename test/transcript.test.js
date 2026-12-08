@@ -391,13 +391,14 @@ describe('systemGroups', () => {
       strip('System Tools', { count: 11 }), strip('MCP Tools', { count: 7 }), strip('Deferred Tools', { count: 3 }),
       strip('Attribution'),
     ])
-    expect(found.map(g => [g.key, g.blocks.length])).toEqual([['prompt', 2], ['tools', 3], ['mcp', 2], ['memory', 2], ['listings', 2], ['context', 2]])
+    expect(found.map(g => [g.key, g.blocks.length])).toEqual([['prompt', 2], ['tools', 3], ['mcp', 2], ['memory', 2], ['skills', 1], ['agents', 1], ['context', 2]])
     expect(found.map(g => g.title)).toEqual([
       'System Prompt (+ output style)',
       'Tools: 11 system, 7 MCP, 3 deferred',
       'MCP instructions',
       'Memory files: 2 files',
-      'Skills & agents: 11 skills, 2 agent types',
+      'Skills: 11 skills',
+      'Agents: 2 agent types',
       'Session context: environment, attribution',
     ])
   })

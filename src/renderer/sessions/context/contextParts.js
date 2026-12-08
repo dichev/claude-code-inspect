@@ -22,7 +22,7 @@ const plugin = name => name.match(/^([\w.-]+):/)?.[1]
 function place(group, type) {
   if (type === 'Deferred Tools' || type === 'deferred_tools_delta') return ['messages', 'Deferred tool names']
   if (group === 'tools') return ['systemTools'] // system ones until their names say MCP
-  if (group === 'listings') return type === 'Skills' || type === 'skill_listing' ? ['skills'] : ['messages', 'Agent types']
+  if (group === 'agents') return ['messages', 'Agent types']
   if (group === 'context') return ['messages', 'Session context']
   return [group]
 }
