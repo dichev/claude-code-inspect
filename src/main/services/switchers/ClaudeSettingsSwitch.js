@@ -8,6 +8,8 @@ const SETTINGS = [
   { key: 'showThinkingSummaries', value: true, fallback: false },                                       // otherwise transcripts hold only empty thinking blocks
 ]
 
+const [RETENTION] = SETTINGS
+
 const isOn = (s, settings) => {
   const value = settings.get(s.key) ?? s.fallback
   return s.isOn ? s.isOn(value) : value === s.value
@@ -17,7 +19,14 @@ export class ClaudeSettingsSwitch {
 
   status() {
     const settings = new ClaudeSettings()
-    return { applied: SETTINGS.filter(s => isOn(s, settings)).length, total: SETTINGS.length }
+    const retentionDays = settings.get(RETENTION.key) ?? RETENTION.fallback // explains an empty past period on screen
+    return {
+      applied:   SETTINGS.filter(s => isOn(s, settings)).length,
+      total:     SETTINGS.length,
+      retentionDays,
+      keptSince: Date.now() - retentionDays * 86_400_000, // older transcripts are swept at Claude Code's next start
+      keepsLogs: isOn(RETENTION, settings),
+    }
   }
 
   // A value that already counts as on (e.g. a longer retention) is left as is

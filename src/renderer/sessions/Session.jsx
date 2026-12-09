@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { History } from 'lucide-react'
 import ConversationView from './view/ConversationView.jsx'
 import JsonlView from './view/JsonlView.jsx'
 import RequestsView from './view/RequestsView.jsx'
@@ -7,11 +8,29 @@ import { sessionEvents } from './events/sessionEvents.js'
 import { flatten, FILTERS } from './view/transcript.js'
 import MultiPicker from '../ui/MultiPicker.jsx'
 import Toggle from '../ui/Toggle.jsx'
+import Notice from '../ui/Notice.jsx'
 import { ErrorMessage } from '../ui/Errors.jsx'
 import UsageBehaviors from '../usage/UsageBehaviors.jsx'
 import { useAgent } from '../agent/Agent.js'
 import { useLocalStorage } from '../utils/useLocalStorage.js'
 import './Session.css'
+
+// Why a past period can be empty: Claude Code swept its logs. `settings` is the StatusBar's switch, offered when it would keep them longer
+function SweptNotice({ settings }) {
+  const { retentionDays: days, keepsLogs } = settings.status
+  const fix = !keepsLogs && (
+    <button className="button-primary" disabled={settings.busy} onClick={settings.toggle}>
+      {settings.busy ? '…' : 'Turn on Claude settings'}
+    </button>
+  )
+  return (
+    <Notice icon={History} title={`Claude Code keeps only the last ${days} days of sessions`} action={fix} className="session-swept">
+      Each time it starts, Claude Code deletes session logs older than {days} days, as set by <code>cleanupPeriodDays</code> in its
+      settings.json. This app can only show the logs that are left.
+      {fix && ' To keep sessions longer, raise that period to a year by turning on Claude settings.'}
+    </Notice>
+  )
+}
 
 const NOT_READ = { items: null, instructions: {}, requestLog: null, debugLog: null }
 
@@ -145,8 +164,8 @@ export default function Session({ meta, missing, date, granularity = 'day', onSh
     return (
       <div className="session-view empty">
         {missing?.error ? <ErrorMessage title={missing.text} error={missing.error} />
-          : missing?.warn ? <div className="session-missing">⚠ {missing.text}</div>
-          : missing?.text ? <div>{missing.text}</div>
+          : missing?.warn ? <Notice>{missing.text}</Notice>
+          : missing?.text ? <div>{missing.text}{missing.swept && <SweptNotice settings={missing.swept} />}</div>
           : <UsageBehaviors date={date} granularity={granularity} />}
       </div>
     )

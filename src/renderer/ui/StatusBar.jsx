@@ -178,14 +178,13 @@ function useRateLimits() {
   return { limits, error }
 }
 
-export default function StatusBar({ sessionCount = 0, mcpToolsShown, onToggleMcpTools }) {
+export default function StatusBar({ sessionCount = 0, settings, mcpToolsShown, onToggleMcpTools }) { // `settings` is App's, which the empty pane reads too
   const { claudeDir } = window.api.claudeSettings
   // Status shapes come from the matching *Switch in src/main/services/switchers/:
-  // proxy { running, configured } · statusline { installed } · settings { applied, total } · claudedir { dir } · mcp { running, configured, url }
+  // proxy { running, configured } · statusline { installed } · settings { applied, total, retentionDays, keptSince, keepsLogs } · claudedir { dir } · mcp { running, configured, url }
   const proxy      = useSwitch({ name: 'proxy',      isOn: s => s?.running && s.configured })
   const mcp        = useSwitch({ name: 'mcp',        isOn: s => s?.running && s.configured })
   const statusline = useSwitch({ name: 'statusline', isOn: s => s?.installed })
-  const settings   = useSwitch({ name: 'settings',   isOn: s => s && s.applied === s.total })
   const claudedir  = useSwitch({ name: 'claudedir' }) // action-style: its button always activates (opens the folder picker)
   const [update, setUpdate]     = useState(null) // { type: 'update', current, latest, spec } when a global install is outdated, or { type: 'install', spec } for an npx run
   const [updating, setUpdating] = useState(false)

@@ -10,6 +10,7 @@ import Session from './sessions/Session.jsx'
 import { useOpenedFile, OpenedFileHeader } from './sessions/OpenedFile.jsx'
 import McpTools, { useMcpTools } from './mcp/McpTools.jsx'
 import StatusBar from './ui/StatusBar.jsx'
+import { useSwitch } from './ui/StatusSwitch.jsx'
 import { PaneErrorBoundary } from './ui/Errors.jsx'
 import { closeFind } from './ui/useFindActive.js'
 import { format, parse } from 'date-fns'
@@ -32,6 +33,7 @@ export default function App() {
   const [sourceFilter, setSourceFilter]         = useState(null)
   const [projectTab, setProjectTab]             = useState(null)
   const [expandedProjects, setExpandedProjects] = useLocalStorage('gantt-chart.expanded', [])
+  const settings                                = useSwitch({ name: 'settings', isOn: s => s && s.applied === s.total }) // StatusBar's switch, here for the retention it reports
   const { defaultLayout, onLayoutChanged } = useDefaultLayout({ id: 'app.body', panelIds: ['list', 'detail'], storage: localStorage })
   const { defaultLayout: rootLayout, onLayoutChanged: onRootLayoutChanged } = useDefaultLayout({ id: 'app.root', panelIds: ['gantt', 'body'], storage: localStorage })
 
@@ -89,7 +91,9 @@ export default function App() {
   if (listError) missing = { text: "Couldn't load sessions", error: listError }
   else if (!selected && scanDone) { // only once the scan is done, or it flashes "not found"
     const when = granularity === 'day' ? `on ${format(anchor, 'MMM d, yyyy')}` : `in this ${granularity}`
-    if (!sessions.length) missing = { text: `No sessions recorded ${when}.` }
+    // An empty period from before Claude Code's retention was likely swept, not missed
+    const swept = anchor < settings.status?.keptSince
+    if (!sessions.length) missing = { text: `No sessions recorded ${when}.`, swept: swept && settings }
     // Only a deep link explains itself — a hand-picked session missing from another date is just deselected
     else if (deepLink?.date === format(anchor, 'yyyy-MM-dd')) missing = { text: `Session ${selectedId} has no records ${when}.`, warn: true }
   }
@@ -213,7 +217,7 @@ export default function App() {
         </Group>
       </Panel>
     </Group>
-    <StatusBar sessionCount={sessions.length} mcpToolsShown={mcpToolsShown} onToggleMcpTools={() => showMcpTools(!mcpToolsShown)} />
+    <StatusBar sessionCount={sessions.length} settings={settings} mcpToolsShown={mcpToolsShown} onToggleMcpTools={() => showMcpTools(!mcpToolsShown)} />
     </div>
   )
 }
