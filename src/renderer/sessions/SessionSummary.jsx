@@ -107,14 +107,14 @@ export default function SessionSummary({ meta, items, turns, events, instruction
             )}
           </Section>
         )}
+        {parts.length > 0 && (
+          <Section title={<span>Context breakdown<ContextInfo /></span>} aside={<span className="context-total">{fmtCompact(parts.reduce((a, p) => a + p.tokens, 0))}</span>}>
+            <ContextUsage parts={parts} compacted={compactedTokens(point.turns, point.size)} />
+          </Section>
+        )}
         {events.length > 0 && (
           <Section title="Events" aside={<EventStep earlier={earlier} later={later} onJump={onJump} />}>
             <SessionEvents events={events} picked={picked} onJump={onJump} />
-          </Section>
-        )}
-        {parts.length > 0 && (
-          <Section title={<span>Context breakdown<ContextInfo /></span>}>
-            <ContextUsage parts={parts} compacted={compactedTokens(point.turns, point.size)} />
           </Section>
         )}
 

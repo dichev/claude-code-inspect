@@ -73,3 +73,9 @@
   font-size: 11px;
   text-align: right;
 }
+
+.context-total {
+  font-family: var(--font-mono), monospace;
+  font-size: 11px;
+  color: var(--text-dim);
+}
