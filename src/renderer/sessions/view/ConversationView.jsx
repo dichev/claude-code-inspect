@@ -357,7 +357,7 @@ function Block({ block, speaker = null, ts = null }) {
   if (block.type === 'structured_output') return <><Label title="StructuredOutput" /><JsonBlock value={block.data} /></>
   if (block.type === 'thinking') {
     if (block.redacted) return <Label title={`Thinking (encrypted${block.redacted > 1 ? ` · ${block.redacted}` : ''})`} stats={<OutputStats block={block} time={ts} />} />
-    return <Collapsible title="Thinking" defaultOpen={false} stats={<OutputStats block={block} time={ts} />}><pre>{block.thinking}</pre></Collapsible>
+    return <Collapsible title="Thinking" className="thinking" defaultOpen={false} stats={<OutputStats block={block} time={ts} />}><pre>{block.thinking}</pre></Collapsible>
   }
   if (block.type === 'tool_use') {
     return (

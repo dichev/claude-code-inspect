@@ -240,7 +240,7 @@
     padding-right: 40px; /* clear of the copy button */
     font-family: var(--font-mono);
     font-size: 12px;
-    font-weight: 200; /* the extra-light cut, as the conversation's text blocks */
+    font-weight: 200; /* the extra-light cut, as the conversation's code blocks */
     line-height: 1.5;
     white-space: pre-wrap;
   }
