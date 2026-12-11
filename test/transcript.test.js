@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { flatten, groupTurns, systemGroups, mcpGroupParts, latestServers, tokenPoints, cycleDurations, isContextTurn, unloggedRequestsVersion, contextTokens } from '../src/renderer/sessions/view/transcript.js'
 import { countTokens } from '../src/shared/tokenizer/claudeTokenizer.js'
-import { parseCommand, compactTitle, persistedOutput, attachmentView, advisorTitle, pathLabel } from '../src/renderer/sessions/view/labels.js'
+import { parseCommand, compactTitle, persistedOutput, attachmentView, advisorTitle, blockView, pathLabel } from '../src/renderer/sessions/view/labels.js'
 import { SessionParser } from '../src/main/sessions/SessionParser.js'
 
 describe('parseCommand', () => {
@@ -750,6 +750,14 @@ describe('flatten — queued commands', () => {
     const turns = flatten(items)
     expect(turns.map(t => [t.role, t.blocks.map(b => b.type)])).toEqual([['system', ['attachment']], ['system', ['attachment']]])
     expect(turns.some(isContextTurn)).toBe(false)
+  })
+
+  it('reads a task notification logged as a user record as the queued one it was, not the user\'s message', () => {
+    const content = '<task-notification>\n<status>completed</status>\n<summary>Agent "Port" finished</summary>\n</task-notification>'
+    const record  = { type: 'user', uuid: 'n1', timestamp: '2026-07-30T00:41:09.674Z', origin: { kind: 'task-notification' }, message: { role: 'user', content } }
+    const [turn]  = flatten([assistant, record]).slice(1)
+    expect(turn).toMatchObject({ role: 'system', blocks: [{ type: 'attachment', folded: false, unsent: false }] })
+    expect(blockView(turn.blocks[0]).title).toBe('Agent "Port" finished')
   })
 
   it('shows a subagent report without its harness frame, and a task notification by its summary', () => {

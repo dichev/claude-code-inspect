@@ -14,6 +14,13 @@ const queuedPrompt = it => {
     && it.attachment.prompt?.trim() ? it.attachment.prompt : null
 }
 
+// Newer CLIs log a task's notification as a user record of its own, not the queued attachment it was — read it as that one,
+// so it isn't taken for the user's message
+const asQueued = it => {
+  const prompt = messageText(it)
+  return { ...it, type: 'attachment', attachment: { type: 'queued_command', commandMode: 'task-notification', prompt, origin: it.origin }, rendered: [{ content: prompt }] }
+}
+
 // Whether a record's Claude Code `version` is `min` or newer
 const since = (version, min) => {
   const v = (version ?? '').split('.').map(Number)
@@ -151,6 +158,7 @@ export function flatten(items, { loop = [], side = [], compacts = [], mcp = [] }
       if (note) turns.push(noteTurn(it, note))
       continue
     }
+    if (it.type === 'user' && it.origin?.kind === 'task-notification') it = asQueued(it)
     const queued = queuedPrompt(it)
     if (queued) {
       turns.push({

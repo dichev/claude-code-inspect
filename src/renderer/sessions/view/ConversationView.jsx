@@ -7,6 +7,7 @@ import { groupTurns, turnCategory, isReply, systemGroups, mcpGroupParts, latestS
 import { toolSummary, advisorTitle, parseCommand, interruptLabel, isClearTurn, instructionTitle, stripTint, compactTitleParts, rewindTitle, persistedOutput, attachmentView, hasText, isCounted, safeJson, SIDE_NOTE } from './labels.js'
 import ApproxTokens, { ApproxValue } from './ApproxTokens.jsx'
 import McpConnections, { McpTitle } from './McpConnections.jsx'
+import TimelineMark from './TokenTimeline.jsx'
 import { ExpandAllContext, useCollapsed } from './useCollapsed.js'
 import Divider from '../../ui/Divider.jsx'
 import LazyMount from '../../ui/LazyMount.jsx'
@@ -15,7 +16,6 @@ import OpenLink from '../../ui/OpenLink.jsx'
 import Tip from '../../ui/Tip.jsx'
 import { useFindActive } from '../../ui/useFindActive.js'
 import { useMouseFontScale } from '../../utils/useMouse.js'
-import { useActivity } from '../../utils/activity.js'
 import './ConversationView.css'
 import claudeIcon from '../../assets/claude-icon.svg'
 
@@ -37,7 +37,6 @@ export default function ConversationView({
   const groups           = groupTurns(turns)
   const points           = tokenPoints(groups)
   const durations        = cycleDurations(groups)
-  const oldCli           = unloggedRequestsVersion(items)
   const findOpen         = useFindActive()
   const [scale, zoomRef] = useMouseFontScale('font-scale.conversation')
 
@@ -52,7 +51,6 @@ export default function ConversationView({
   // The row the Summary is read at (see contextAt), marked on the token timeline: `mark`'s, the last one for none. `onMark` picks
   // another by its dot, or the events named beside it
   const marked = mark == null ? groups.length - 1 : rowIndex(groups, mark)
-  const pick   = i => ({ onClick: () => onMark(groups[i].turns[0].uuid), 'data-tooltip-content': i === marked ? undefined : 'Show stats until this message' })
   // The first row still shown from where the rewound-away conversation began
   const showSince = since => {
     const from = groups.findIndex(g => g.turns.some(t => t.ts >= since))
@@ -63,12 +61,7 @@ export default function ConversationView({
     <ExpandAllContext.Provider value={expandAll}>
     <TranscriptFileContext.Provider value={filePath}>
       <div ref={zoomRef} className={`conversation${hasTimeline ? ' has-token-timeline' : ''}`} style={{ '--font-scale': scale }}>
-        {oldCli && (
-          <div className="conv-notice">
-            <span className="conv-notice-icon">⚠</span> This session ran Claude Code {oldCli}, which doesn't save memory files, the system prompt or tools.
-            Update to 2.1.300+ with <code>claude update</code> to see them in new sessions.
-          </div>
-        )}
+        <OldCliNotice items={items} />
         {continuesFrom != null && (
           <Divider className="conv-continues-from" onClick={() => onShowPeriodOf(continuesFrom)} title="Show the earlier period">
             Continues from {format(continuesFrom, 'MMM d, yyyy HH:mm')}
@@ -86,12 +79,8 @@ export default function ConversationView({
                  :                        <InstructionRun turns={g.turns} model={model} />}
               </LazyMount>
               {hasTimeline && (
-                <TokenPoint
-                  at={Math.max(...groups[i].turns.map(t => t.ts ?? 0))} marked={i === marked} still={groups[i].kind === 'user' || groups[i].kind === 'system'}
-                  pick={pick(i)}
-                />
+                <TimelineMark group={groups[i]} marked={i === marked} events={eventNames.get(i)} onPick={() => onMark(groups[i].turns[0].uuid)} />
               )}
-              {hasTimeline && eventNames.has(i) && <div className="token-events" {...pick(i)}>{eventNames.get(i).map(e => e.name).join(' · ')}</div>}
             </div>}
             {groups[i].kind === 'user' && groups[i].turns.some(isClearTurn) && <Divider className="conv-divider">Context cleared</Divider>}
           </React.Fragment>
@@ -110,6 +99,16 @@ export default function ConversationView({
       </div>
     </TranscriptFileContext.Provider>
     </ExpandAllContext.Provider>
+  )
+}
+
+export function OldCliNotice({ items }) {
+  const version = unloggedRequestsVersion(items)
+  return version && (
+    <div className="conv-notice">
+      <span className="conv-notice-icon">⚠</span> This session ran Claude Code {version}, which doesn't save memory files, the system prompt or tools.
+      Update to 2.1.300+ with <code>claude update</code> to see them in new sessions.
+    </div>
   )
 }
 
@@ -137,17 +136,6 @@ function Compaction({ block }) {
 
 // Anthropic's official Claude sunburst mark, in the brand's clay-orange.
 const ClaudeIcon = () => <img className="msg-icon claude-icon" src={claudeIcon} alt="" />
-
-// A dot in the conversation's right gutter at the row's own position, so it scrolls with the content. Only Claude's rows light up,
-// while it's still working on them (a minute since); the row the Summary is read at (`marked`) is white
-function TokenPoint({ at, marked, still, pick }) {
-  const live = useActivity(at).includes('live') && !still
-  return (
-    <div className={`token-point pickable${live ? ' active live' : ''}${marked ? ' marked' : ''}`} {...pick}>
-      <span className="token-point-dot" />
-    </div>
-  )
-}
 
 // Total-tokens figure in user and assistant headers; indexes into the one shared TokenTip, as a tooltip per message would slow long conversations
 function TokenStats({ point, index }) {
@@ -332,7 +320,7 @@ function TurnRow({ turn, hidden = false, speaker = null }) {
 }
 
 // `speaker` prefixes the titles of top-level notes and attachments
-function Block({ block, speaker = null, ts = null }) {
+export function Block({ block, speaker = null, ts = null }) {
   if (block.type === 'text') {
     const cmd = parseCommand(block.text)
     if (cmd) {

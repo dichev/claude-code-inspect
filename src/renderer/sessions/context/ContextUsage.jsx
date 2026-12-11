@@ -7,7 +7,10 @@ import PathLabel from '../../ui/PathLabel.jsx'
 import { pathLabel } from '../view/labels.js'
 import './ContextUsage.css'
 
-const COLORS = { messages: '#3987e5', systemTools: '#d95926', mcpTools: '#199e70', prompt: '#c98500' }
+const COLORS = {
+  messages: 'var(--kind-messages)', systemTools: 'var(--kind-system-tools)', prompt: 'var(--kind-prompt)', memory: 'var(--kind-memory)',
+  skills: 'var(--kind-skills)', mcpTools: 'var(--kind-mcp)', mcp: 'var(--kind-mcp)',
+}
 const OTHER_COLOR = 'var(--text-dim)'
 
 // Where the rows read differently from Claude's own /context (Claude Desktop's panel, see contextParts.js), and how they're sized

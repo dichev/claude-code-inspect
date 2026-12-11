@@ -31,7 +31,9 @@
   --bg-elev: #11141b;
   --bg-elev-2: #0c1b26;
   --bg-message: #16171a; /* a neutral gray under Claude's messages, not the UI's blue tint */
-  --bg-you: rgb(1 31 43); /* under the user's messages, a step toward their blue */
+  --bg-you: rgb(10 27 41); /* under the user's messages, a step toward their blue */
+  --you-text: rgb(113 183 214); /* the user's messages and name */
+  --you-border: rgb(76 123 144);
   --border: #232936;
   --border-strong: #303849;
   --text: #e6e9ef;
@@ -45,6 +47,13 @@
   --warn: #fbbf24;
   --danger: #b34242;
   --claude-orange: #d97757;
+  /* What fills a context, one color each wherever it shows, told apart by color-blind eyes too (Okabe-Ito's hues) */
+  --kind-prompt: #c98500;
+  --kind-memory: #d6c64a;
+  --kind-skills: #9085e9;
+  --kind-mcp: #199e70;
+  --kind-messages: #3987e5;
+  --kind-system-tools: #d95926;
   --pane-header-height: 45px; /* the session list's title bar and the session's tab bar, so they line up */
   --side-width: 290px; /* the period's and the session's summaries, so they line up */
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;

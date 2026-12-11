@@ -109,6 +109,7 @@
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden; /* the event names beside the timeline's dots run into the margin, cut where there's none */
+  scrollbar-gutter: stable; /* a tab that fits the pane doesn't shift the page sideways */
   padding: 22px 16px;
   container-type: inline-size; /* lets the token timeline collapse to dots when the pane is narrow */
 }
