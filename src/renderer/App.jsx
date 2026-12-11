@@ -168,7 +168,6 @@ export default function App() {
           <GanttChart
             dayRange={dayRange}
             sessions={inTab.sessions}
-            projectColors={colors}
             onSelect={selectSession}
             selectedId={shownId}
             dayAnchor={anchor}
