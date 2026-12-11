@@ -47,7 +47,8 @@ export function sortSessions(sessions, sortBy) {
 }
 
 // The list's rows: each session, then its subagents under a header per run they were spawned in, newest run first, each run in the list's order.
-// Each row's `top` is the session it's listed under (itself for a session's own row); a run's header holds its subagents in their rows' order
+// Each row's `top` is the session it's listed under (itself for a session's own row); a run's header holds its subagents in their rows' order.
+// A run of one has no header: its subagent's row is `lone`, shown in the header's place
 export function groupRuns(sorted) {
   const runsOf = Map.groupBy(subagentClusters(sorted), run => run[0].parentFilePath)
   const rank   = new Map(sorted.map((s, i) => [s, i]))
@@ -56,6 +57,7 @@ export function groupRuns(sorted) {
     ...(runsOf.get(s.filePath) ?? []).toReversed().flatMap(cluster => {
       const runKey = `${cluster[0].filePath}::run`
       const run    = cluster.toSorted((a, b) => rank.get(a) - rank.get(b))
+      if (run.length === 1) return [{ session: run[0], runKey, top: s, lone: true }]
       return [{ run, runKey, top: s }, ...run.map(c => ({ session: c, runKey, top: s }))]
     }),
   ])

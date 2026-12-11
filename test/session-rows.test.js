@@ -1,5 +1,16 @@
 import { describe, it, expect } from 'vitest'
-import { filterSessions } from '../src/renderer/sessions/sessionRows.js'
+import { filterSessions, groupRuns } from '../src/renderer/sessions/sessionRows.js'
+
+describe('groupRuns', () => {
+  const MIN    = 60_000
+  const parent = { sessionId: 'p', filePath: 'p.jsonl' }
+  const agent  = (id, at) => ({ sessionId: id, filePath: `p/${id}.jsonl`, parentFilePath: 'p.jsonl', startedAt: at, lastActivityAt: at + MIN })
+  const shape  = sessions => groupRuns(sessions).map(r => r.run ? `run of ${r.run.length}` : r.lone ? `lone ${r.session.sessionId}` : r.session.sessionId)
+
+  it('folds a run of subagents under a header, but shows a run of one in its place', () => {
+    expect(shape([parent, agent('a', 0), agent('b', 2 * MIN), agent('c', 60 * MIN)])).toEqual(['p', 'lone c', 'run of 2', 'a', 'b'])
+  })
+})
 
 describe('filterSessions', () => {
   const session  = { sessionId: 'aaa-111', filePath: 'a.jsonl', project: 'D:\\AI\\claude-discover', projectShort: 'AI/claude-discover', aiTitle: 'Fix the filter' }

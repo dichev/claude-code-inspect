@@ -214,9 +214,9 @@ describe('list_sessions', () => {
     expect(head).toMatch(new RegExp(String.raw`^# 2 sessions\n\n- Period: ${SPAN}\n- Sorted by: time$`))
     expect(columns).toBe('| session | label | project | models | tokens | cost | started | last active | notes |')
     expect(rows[0]).toMatch(new RegExp(String.raw`^\| bbbb2222 \| deploy the site \| bbbb \| opus-5-5 \| 4\.0k \| \$[\d.]+ \| ${when(10)} \| ${when(11)} \|  \|$`))
-    // the session's own figures, then its run of subagents as one row of their totals
+    // the session's own figures, then its run of one subagent as that subagent's own row
     expect(rows[1]).toMatch(new RegExp(String.raw`^\| aaaa1111 \| Fix the login bug \| aaaa \| opus-5-5 \| 8\.0k \| ${figures}  \|$`))
-    expect(rows[2]).toMatch(new RegExp(String.raw`^\| ↳ \| 1 subagent \|  \| opus-5-5 \| 4\.0k \| ${figures}  \|$`))
+    expect(rows[2]).toMatch(new RegExp(String.raw`^\| ↳ agent-abc123 \| Find login callers \|  \| opus-5-5 \| 4\.0k \| ${figures} Tags: Explore \|$`))
     expect(rows).toHaveLength(3)
   })
 
@@ -225,7 +225,7 @@ describe('list_sessions', () => {
     const day  = fmtDay(T0 + 60_000) // of its last reply before the period
     expect(rows.find(r => r.startsWith('| aaaa1111'))).toContain(`| ${when(3)} (continued from ${day}) | ${when(3)} |`)
     expect(rows.find(r => r.startsWith('| bbbb2222'))).toContain(`| ${when(10)} | ${when(11)} |`)
-    expect(rows.find(r => r.startsWith('| ↳'))).toContain(`| ${when(3)} | ${when(3)} |`) // the run's, from the first of its subagents on
+    expect(rows.find(r => r.startsWith('| ↳'))).toContain(`| ${when(3)} (continued from ${day}) | ${when(3)} |`) // a lone subagent's own
   })
 
   it('lists each subagent by its description and type when asked, the project not told again', async () => {
@@ -269,9 +269,9 @@ describe('list_sessions', () => {
     })
   })
 
-  it('finds a subagent by the task it was given, its run\'s row quoting none', async () => {
+  it('finds a subagent by the task it was given, quoting it under its session too', async () => {
     expect((await list({ prompt: 'who calls' })).text).toMatch(/^# 1 session\n[^]*\n\| agent-abc123 \(subagent of aaaa1111\) \| Find login callers \| Find who calls login\(\) \| aaaa \|/)
-    expect((await list({ prompt: 'login' })).text).toMatch(/\n\| aaaa1111 \| Fix the login bug \| Fix the login bug \| aaaa \|.*\n\| ↳ \| 1 subagent \|  \|  \| opus-5-5 \|/)
+    expect((await list({ prompt: 'login' })).text).toMatch(/\n\| aaaa1111 \| Fix the login bug \| Fix the login bug \| aaaa \|.*\n\| ↳ agent-abc123 \| Find login callers \| Find who calls login\(\) \|  \| opus-5-5 \|/)
   })
 
   it('names the session a subagent listed alone ran for, and tells its project', async () => {
@@ -300,7 +300,7 @@ describe('list_sessions', () => {
     expect(first).toContain('| bbbb2222 |')
     expect(first).not.toContain('aaaa1111')
     expect(first).toMatch(/…1 more: pass `offset: 1`, or narrow with `filter`\.$/)
-    expect((await list({ limit: 1, offset: 1 })).text).toMatch(/\n- Showing: 2-2\n\n[^]*\| aaaa1111 \|[^]*\| ↳ \| 1 subagent \|.*\|$/)
+    expect((await list({ limit: 1, offset: 1 })).text).toMatch(/\n- Showing: 2-2\n\n[^]*\| aaaa1111 \|[^]*\| ↳ agent-abc123 \|.*\|$/)
     expect((await list({ offset: 2 })).text).toMatch(/\n- Sorted by: time\n\nNone from this `offset` on\.$/)
     expect((await list({ offset: 9 })).text).toMatch(/\n- Sorted by: time\n\nNone from this `offset` on\.$/)
   })

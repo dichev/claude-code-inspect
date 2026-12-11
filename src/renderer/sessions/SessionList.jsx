@@ -89,7 +89,7 @@ export default function SessionList({ sessions, shownTab, projectColors, selecte
   const selectedRun = grouped.find(i => i.runKey && i.session?.filePath === selectedId)?.runKey
   const isOpen      = key => expanded.get(key) ?? key === selectedRun
   const toggleRun   = key => setExpanded(prev => new Map(prev).set(key, !isOpen(key)))
-  const rows        = grouped.filter(i => i.run || !i.runKey || isOpen(i.runKey))
+  const rows        = grouped.filter(i => i.run || i.lone || !i.runKey || isOpen(i.runKey))
 
   // Pinned sessions, with their subagent runs, go in a pane above the scroller
   const isPinned   = r => pinned.includes(r.top.filePath)
@@ -98,7 +98,7 @@ export default function SessionList({ sessions, shownTab, projectColors, selecte
 
   const togglePin = filePath => setPinned(pinned.includes(filePath) ? pinned.filter(p => p !== filePath) : [...pinned, filePath])
 
-  const renderRows = list => list.map(({ session: s, run, runKey, top }, i) => {
+  const renderRows = list => list.map(({ session: s, run, runKey, lone, top }, i) => {
     // The branch stroke runs on below a row while a run's row follows it: from the parent (its start) or within its runs
     const branch  = list[i + 1]?.runKey ? (runKey ? 'branch-below' : 'branch-start') : ''
     const project = projectColors.get(top.project) ?? ''
@@ -135,10 +135,12 @@ export default function SessionList({ sessions, shownTab, projectColors, selecte
       <div
         key={s.filePath}
         ref={selectedId === s.filePath ? selectedRef : null}
-        className={`session-row ${branch} ${project} ${selectedId === s.filePath ? 'selected' : ''} ${runKey ? 'is-subagent-child' : ''} ${isPinRow ? 'pinned' : ''} ${linked ? 'deep-linked' : ''} ${activity(s.lastActivityAt, now)}`}
+        className={`session-row ${branch} ${project} ${selectedId === s.filePath ? 'selected' : ''} ${lone ? 'lone-subagent' : runKey ? 'is-subagent-child' : ''} ${isPinRow ? 'pinned' : ''} ${linked ? 'deep-linked' : ''} ${activity(s.lastActivityAt, now)}`}
         onClick={() => onSelect(selectedId === s.filePath ? null : s.filePath)}
       >
+        {lone && <span className="subagent-run-arrow" aria-hidden="true" />}
         <div className="session-label">
+          {lone && <span className="subagent-run-title">Subagent:</span>}
           <span className="session-label-text">{rowLabel(s)}</span>
         </div>
         {!runKey && <PinButton pinned={isPinRow} onToggle={() => { togglePin(s.filePath); onSelect(s.filePath) }} />}

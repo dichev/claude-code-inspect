@@ -406,5 +406,5 @@
   .session-row.pinned &:hover { color: var(--text); & .pin-icon { mask-image: url("../assets/pin.svg"); } } /* previews the unpinned outline */
 }
 /* The pin covers the dot, which stays there unpainted so its live pulse still rings out behind the pin; a subagent row has no pin */
-.session-row:not(.is-subagent-child, .subagent-run):hover::after,
+.session-row:not(.is-subagent-child, .subagent-run, .lone-subagent):hover::after,
 .session-row.pinned::after { background: transparent; }

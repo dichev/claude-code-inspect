@@ -49,15 +49,16 @@ function runRow(run) {
 
 // The list's rows in blocks to page by: each session with the runs of its subagents under it
 function blocksOf(listRows) {
-  return [...Map.groupBy(listRows, r => r.top)].map(([session, rows]) => ({ session, runs: rows.filter(r => r.run).map(r => r.run) }))
+  return [...Map.groupBy(listRows, r => r.top)].map(([session, rows]) => ({ session, runs: rows.filter(r => r.run || r.lone).map(r => r.run ?? [r.session]) }))
 }
 
 const chars = rows => rows.reduce((sum, r) => sum + Object.values(r).join(' | ').length, 0)
 
-// A block as the table's rows: a row per run, or with `each` one per subagent, unless those alone would outgrow a reply
+// A block as the table's rows: a row per run (a run of one is its subagent's own), or with `each` one per subagent, unless those alone would outgrow a reply
 function rowsOf({ session, runs }, each, quotes) {
-  const agents = each ? runs.flat().map(agent => row(agent, session, quotes)) : []
-  return [row(session, null, quotes), ...agents.length && chars(agents) <= MAX_CHARS ? agents : runs.map(runRow)]
+  const agents  = each ? runs.flat().map(agent => row(agent, session, quotes)) : []
+  const grouped = runs.map(run => run.length > 1 ? runRow(run) : row(run[0], session, quotes))
+  return [row(session, null, quotes), ...agents.length && chars(agents) <= MAX_CHARS ? agents : grouped]
 }
 
 // Lists a period's sessions as the app's session list shows them: its filter box and sorts, its rows as a table, a session's subagents under it.
@@ -72,7 +73,7 @@ export class ListSessions extends Tool {
     prompt: z.string().optional().describe('Keeps the sessions with this text, in any case, in a prompt typed in them in the period, and quotes it there in a column of its own. Finds a session by what was asked in it.'),
     session: z.string().optional().describe('Keeps one session, by its id or the start of it, and its subagents.'),
     sort: z.enum(['time', 'name', 'cost', 'tokens']).default('time').describe('"time": latest activity first. "name": by label. "cost" or "tokens": largest first, by a session\'s own, its subagents not counted.'),
-    subagents: z.enum(['grouped', 'each']).default('grouped').describe('"grouped": one ↳ row per run of subagents, with their count and totals. "each": every subagent in a ↳ row of its own, by its id and task, unless a session has more than a reply holds.'),
+    subagents: z.enum(['grouped', 'each']).default('grouped').describe('"grouped": one ↳ row per run of subagents, with their count and totals, or a lone one\'s own. "each": every subagent in a ↳ row of its own, by its id and task, unless a session has more than a reply holds.'),
     limit: z.number().int().min(1).max(100).default(50).describe('Most sessions to return, their subagents not counted. A reply that fills up sooner says so.'),
     offset: z.number().int().min(0).default(0).describe('Sessions to skip, to continue a listing that was cut short.'),
   }
