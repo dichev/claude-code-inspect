@@ -102,6 +102,10 @@ function classifySource(meta) {
 // Only Claude Code's mark counts: an unmarked prompt may be a person's too (an older CLI, `claude -p`) or a program's
 const sentByHuman = obj => obj.origin?.kind === 'human' || obj.turnOrigin === 'human'
 
+// Who sent a prompt by that mark: a person, or an agent (the SDK, a peer, a coordinator, …); null where unmarked.
+// A subagent's task is never marked, but its sidechain is an agent's by definition
+const sender = obj => sentByHuman(obj) ? 'human' : (obj.origin?.kind ?? obj.turnOrigin) || obj.isSidechain ? 'agent' : null
+
 // A slash command's records, which Claude Code rarely marks; _feedUser flags them meta only later
 const isCommand = obj => /^<(command-name|command-message|local-command-stdout|local-command-caveat)>/.test(extractText(obj.message?.content))
 
@@ -113,7 +117,7 @@ function freshMeta({ sessionId, parentSessionId, filePath, parentFilePath, fileS
     sessionId, parentSessionId, filePath, parentFilePath, fileSize, mtime,
     entrypoint: null, project: null, gitBranch: null, version: null,
     summary: null, aiTitle: null, customTitle: null, agentName: null, tag: null, experiment: null, forkedFrom: null, forkedAt: null,
-    startedByHuman: null,
+    startedBy: null, // the first prompt's sender (see sender)
     ...freshMetrics(),
   }
 }
@@ -161,6 +165,7 @@ export class SessionParser {
     this.advisor = new AdvisorUsage()
     this.cacheMisses = new CacheMisses() // fed every record, so kept across a branch's reset
     this.branchStarted = false
+    this.prompted = false // the first prompt was read, deciding startedBy
     this.requested = false // an API request was logged yet
     this.restated = false // a rewind or a compaction since the last request: the next one is logged whole
   }
@@ -191,7 +196,10 @@ export class SessionParser {
     if (obj.gitBranch && !meta.gitBranch) meta.gitBranch = obj.gitBranch
     if (obj.entrypoint && !meta.entrypoint) meta.entrypoint = obj.entrypoint
     if (obj.version && !meta.version) meta.version = obj.version
-    if (t === 'user' && meta.startedByHuman == null && !obj.isMeta && !obj.forkedFrom && (sentByHuman(obj) || !isCommand(obj))) meta.startedByHuman = sentByHuman(obj)
+    if (t === 'user' && !this.prompted && !obj.isMeta && !obj.forkedFrom && (sender(obj) || !isCommand(obj))) {
+      this.prompted  = true
+      meta.startedBy = sender(obj)
+    }
 
     // Untimestamped events (permission-mode, ai-title, last-prompt, …) inherit the previous timestamped event's ts; if none has been seen yet, fall back to file mtime — but don't let that mtime fallback extend session bounds (mtime can be much later than the real events, e.g. when the file is touched by an unrelated process).
     const parsed = obj.timestamp && Date.parse(obj.timestamp)

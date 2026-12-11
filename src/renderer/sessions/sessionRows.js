@@ -78,6 +78,7 @@ export function runSummary(run) {
     models: uniq('models'), efforts: uniq('efforts'), speed: run.some(c => c.speed === 'fast') ? 'fast' : null,
     fastPricingUnknown: any('fastPricingUnknown'), priceUnknown: any('priceUnknown'), experiment: any('experiment'), debug: any('debug'),
     advisor: { calls: Math.max(...run.map(c => c.advisor?.calls ?? 0)) },
+    startedBy: run.every(c => c.startedBy === 'agent') ? 'agent' : null,
   }
 }
 

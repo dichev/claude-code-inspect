@@ -215,27 +215,32 @@ describe('SessionParser — experiment', () => {
   })
 })
 
-describe('SessionParser — startedByHuman', () => {
+describe('SessionParser — startedBy', () => {
   const startedBy = (...records) => {
     const parser = new SessionParser({ sessionId: 's1', filePath: 's1.jsonl' })
     for (const r of records) {
       parser.feed({ type: 'user', timestamp: '2026-12-06T10:00:00.000Z', message: { role: 'user', content: 'hi' }, ...r })
     }
-    return parser.meta.startedByHuman
+    return parser.meta.startedBy
   }
 
   it('marks a session whose first prompt Claude Code marked as a person\'s', () => {
-    expect(startedBy({ origin: { kind: 'human' }, turnOrigin: 'human' })).toBe(true)
-    expect(startedBy({ isMeta: true }, { turnOrigin: 'human' })).toBe(true)
+    expect(startedBy({ origin: { kind: 'human' }, turnOrigin: 'human' })).toBe('human')
+    expect(startedBy({ isMeta: true }, { turnOrigin: 'human' })).toBe('human')
+  })
+
+  it('marks one whose first prompt is marked another\'s as an agent\'s', () => {
+    expect(startedBy({ turnOrigin: 'sdk' }, { origin: { kind: 'human' } })).toBe('agent')
+    expect(startedBy({ origin: { kind: 'peer' } })).toBe('agent')
+    expect(startedBy({ isSidechain: true })).toBe('agent') // a subagent's task, never marked
   })
 
   it('decides by the prompt after an unmarked slash command (/model, or /clear starting the file)', () => {
-    expect(startedBy({ message: { role: 'user', content: '<command-name>/clear</command-name>' } }, { turnOrigin: 'human' })).toBe(true)
+    expect(startedBy({ message: { role: 'user', content: '<command-name>/clear</command-name>' } }, { turnOrigin: 'human' })).toBe('human')
   })
 
   it('leaves it unmarked without the mark, even when a later prompt has it', () => {
-    expect(startedBy({ turnOrigin: 'sdk' }, { origin: { kind: 'human' } })).toBe(false)
-    expect(startedBy({})).toBe(false)
+    expect(startedBy({}, { origin: { kind: 'human' } })).toBe(null)
   })
 
   it('collects only marked prompts for a search', () => {
@@ -946,7 +951,7 @@ describe('SessionParser — a branch', () => {
       'sessionId', 'parentSessionId', 'filePath', 'parentFilePath', 'fileSize', 'mtime',
       'entrypoint', 'project', 'gitBranch', 'version',
       'summary', 'aiTitle', 'customTitle', 'agentName', 'tag', 'experiment', 'forkedFrom', 'forkedAt',
-      'startedByHuman', // read past the copies, from the branch's own first prompt
+      'startedBy', // read past the copies, from the branch's own first prompt
     ])
   })
 })

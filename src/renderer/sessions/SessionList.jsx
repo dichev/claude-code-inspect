@@ -1,5 +1,5 @@
 import { Suspense, use, useEffect, useRef, useState } from 'react'
-import { Gauge, Zap, DollarSign, Brain, GitBranch, ChevronDown, ChevronRight, Bug, FlaskConical, Lightbulb, History, User } from 'lucide-react'
+import { Gauge, Zap, DollarSign, Brain, GitBranch, ChevronDown, ChevronRight, Bug, FlaskConical, Lightbulb, History, User, Bot } from 'lucide-react'
 import { fmtCompact, fmtUSD, fmtAgo, tone } from '../utils/formatting.js'
 import { THRESHOLDS as T } from '../utils/thresholds.js'
 import { filterSessions, sortSessions, groupRuns, runSummary, rowLabel, rowTags, projectLabel, modelsLabel, sessionBadges } from './sessionRows.js'
@@ -28,7 +28,7 @@ const RowStats = ({ s, sortBy }) => <>
   </span>
   <span className="session-row-time">
     <Ago at={s.lastActivityAt} />
-    {s.startedByHuman && <Badge className="human-badge" tip="Started by a human" icon={User} />}
+    {s.startedBy && <Badge className="started-badge" tip={`Started by ${s.startedBy === 'human' ? 'a human' : 'an agent'}`} icon={s.startedBy === 'human' ? User : Bot} />}
   </span>
 </>
 

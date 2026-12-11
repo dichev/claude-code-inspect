@@ -1,6 +1,6 @@
 import React, { useContext, useState } from 'react'
 import { format } from 'date-fns'
-import { Globe, LaptopMinimal, OctagonX, Terminal } from 'lucide-react'
+import { Bot, Globe, LaptopMinimal, OctagonX, Terminal } from 'lucide-react'
 import { fmtCompact, fmtDuration, plural } from '../../utils/formatting'
 import { countTokens } from '../../../shared/tokenizer/claudeTokenizer.js'
 import { groupTurns, turnCategory, isReply, systemGroups, mcpGroupParts, latestServers, blockTokens, cycleDurations, tokenPoints, branchPoint, currentModel, rowIndex, unloggedRequestsVersion } from './transcript.js'
@@ -32,7 +32,7 @@ function filtered(g, filter) {
 
 export default function ConversationView({
   items, turns, filePath = null, expandAll = null, filter = [],
-  continuesFrom = null, continuesTo = null, forkedFrom = null, forkedAt = null, onShowPeriodOf, mark, onMark, events,
+  continuesFrom = null, continuesTo = null, forkedFrom = null, forkedAt = null, onShowPeriodOf, mark, onMark, events, byAgent = false,
 }) {
   const groups           = groupTurns(turns)
   const points           = tokenPoints(groups)
@@ -47,6 +47,7 @@ export default function ConversationView({
   const branch = branchPoint(groups, forkedFrom, forkedAt, continuesFrom)
   const branchDivider = branch && <Divider className="conv-divider" title={branch.from}>Branched from session {branch.from.slice(0, 8)}</Divider>
   const rewinds = groups.map(g => g.turns.find(t => t.rewind)?.rewind)
+  const agentPrompt = byAgent && continuesFrom == null ? groups.findIndex(g => g.kind === 'user') : -1 // the row the agent started the session with
   const eventNames = Map.groupBy(events, e => e.row) // the Events panel's, by their dots
   // The row the Summary is read at (see contextAt), marked on the token timeline: `mark`'s, the last one for none. `onMark` picks
   // another by its dot, or the events named beside it
@@ -79,7 +80,7 @@ export default function ConversationView({
             {rewinds[i] && <RewindDivider rewind={rewinds[i]} onShowSince={showSince} />}
             {g && <div className={`conv-row conv-row-${g.kind}`} data-group={i} data-turn={groups[i].turns[0].uuid}>
               <LazyMount eager={i < 8} forceMount={findOpen} placeholderMinHeight={80}>
-                {g.kind === 'user' || g.kind === 'system' ? <InputRow kind={g.kind} turns={g.turns} point={points[i]} index={i} />
+                {g.kind === 'user' || g.kind === 'system' ? <InputRow kind={g.kind} turns={g.turns} point={points[i]} index={i} byAgent={i === agentPrompt} />
                  : g.kind === 'assistant' ? <AssistantCard turns={g.turns} point={points[i]} index={i} duration={durations[i]} showAuthor={groups[i - 1]?.kind !== 'assistant'} />
                  : g.kind === 'compact'   ? <Compaction block={g.turns[0].blocks[0]} />
                  :                        <InstructionRun turns={g.turns} model={model} />}
@@ -181,6 +182,7 @@ function TokenTip({ point }) {
 const AUTHORS = {
   user:   { Icon: Terminal, name: 'You' },
   system: { Icon: LaptopMinimal, name: 'System' },
+  agent:  { Icon: Bot, name: 'Initial prompt' }, // the prompt an agent started the session with
 }
 
 // Context and the CLI's routine notices — what the transcript model marks `folded`
@@ -188,7 +190,7 @@ const isFolded = t => t.blocks.every(b => b.folded)
 
 // A You or System row: its messages, with the context that came along folded behind the header.
 // Counted attachments list above the message; only the uncounted rest fold. A System row groups what it lists.
-function InputRow({ kind, turns, point, index }) {
+function InputRow({ kind, turns, point, index, byAgent }) {
   const [open, setOpen] = useCollapsed(false)
   const groups          = kind === 'system' ? systemGroups(turns) : []
   const grouped         = new Set(groups.flatMap(g => g.blocks))
@@ -197,7 +199,7 @@ function InputRow({ kind, turns, point, index }) {
   const counted         = new Set(folded.filter(isCounted))
   const ctxItems        = folded.filter(b => !counted.has(b))
   const ts             = (msgs[0] ?? turns[0]).ts
-  const { Icon, name }  = AUTHORS[kind]
+  const { Icon, name }  = AUTHORS[byAgent ? 'agent' : kind]
   const count           = (type, noun) => { const n = ctxItems.filter(b => b.type === type).length; return n > 0 && plural(n, noun) }
   const summary         = [count('attachment', 'attachment'), count('system', 'notice')].filter(Boolean).join(', ')
   return (

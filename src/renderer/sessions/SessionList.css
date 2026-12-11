@@ -262,7 +262,7 @@
   color: var(--text-faint);
   white-space: nowrap;
 
-  & .human-badge { display: flex; align-items: center; height: 18px; color: var(--text-dim); }
+  & .started-badge { display: flex; align-items: center; height: 18px; color: var(--text-dim); }
 }
 
 .session-row-stats {

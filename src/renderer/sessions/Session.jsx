@@ -206,7 +206,7 @@ export default function Session({ meta, missing, date, granularity = 'day', onSh
                     {items ? <ConversationView
                                items={items} turns={turns} filePath={meta.parentFilePath ?? meta.filePath} expandAll={expandAll} filter={filter}
                                continuesFrom={meta.continuesFrom} continuesTo={meta.continuesTo} forkedFrom={meta.forkedFrom} forkedAt={meta.forkedAt}
-                               onShowPeriodOf={onShowPeriodOf} mark={at} onMark={setAt} events={events}
+                               onShowPeriodOf={onShowPeriodOf} mark={at} onMark={setAt} events={events} byAgent={meta.startedBy === 'agent'}
                              />
                            : loadError || <div className="empty">Loading conversation…</div>}
                   </div>

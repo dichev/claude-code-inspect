@@ -220,7 +220,7 @@ ${compactions ? `- Compactions: ${fmtNum(compactions)}
 ${meta.tag ? `- Tag: ${meta.tag}
 ` : ''}- Git branch: ${meta.gitBranch || '—'}
 - Source: ${meta.source || meta.entrypoint || '—'}
-${meta.startedByHuman ? `- Started by: human
+${meta.startedBy ? `- Started by: ${meta.startedBy}
 ` : ''}- Scheduled: ${meta.hasScheduledTask ? 'yes' : 'no'}
 - Anthropic experiment: ${meta.experiment ? 'yes' : 'no'}
 - CLI version: ${meta.version || '—'}
