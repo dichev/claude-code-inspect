@@ -109,7 +109,7 @@ export default function SessionSummary({ meta, items, turns, events, instruction
         )}
         {parts.length > 0 && (
           <Section title={<span>Context breakdown<ContextInfo /></span>} aside={<span className="context-total">{fmtCompact(parts.reduce((a, p) => a + p.tokens, 0))}</span>}>
-            <ContextUsage parts={parts} compacted={compactedTokens(point.turns, point.size)} />
+            <ContextUsage parts={parts} compacted={compactedTokens(point.turns, point.size)} dir={meta.project} />
           </Section>
         )}
         {events.length > 0 && (

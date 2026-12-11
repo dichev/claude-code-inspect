@@ -3,6 +3,8 @@ import { Info } from 'lucide-react'
 import { fmtCompact, tone } from '../../utils/formatting.js'
 import { THRESHOLDS } from '../../utils/thresholds.js'
 import ProgressBar from '../../ui/ProgressBar.jsx'
+import PathLabel from '../../ui/PathLabel.jsx'
+import { pathLabel } from '../view/labels.js'
 import './ContextUsage.css'
 
 const COLORS = { messages: '#3987e5', systemTools: '#d95926', mcpTools: '#199e70', prompt: '#c98500' }
@@ -30,19 +32,23 @@ export function ContextFill({ size, limit, note }) {
 
 // What fills the context, in Claude Desktop's categories, as bars on one scale; a category's parts expand in place.
 // No autocompact buffer or free space: where a session compacts depends on its settings, which the transcript doesn't log.
-// The last row is the tokens `compacted` away (see compactedTokens): a negative count, off the bars' scale, so it has none
-export default function ContextUsage({ parts, compacted }) {
+// The last row is the tokens `compacted` away (see compactedTokens): a negative count, off the bars' scale, so it has none. A part's path
+// inside `dir` (the session's) shows relative to it
+export default function ContextUsage({ parts, compacted, dir }) {
   const [expanded, setExpanded] = useState({})
   const max    = Math.max(...parts.map(p => p.tokens))
   const toggle = key => setExpanded(prev => ({ ...prev, [key]: !prev[key] }))
-  // A row's name tips its own text while that's cut off
-  const row = (key, name, tokens, { className = '', color, chevron, onClick }) => (
-    <div key={key} className={`context-row ${className}`} onClick={onClick}>
-      <span className="context-name" data-tooltip-content={name} data-tooltip-place="bottom" data-tooltip-delay-show={800} data-tip-if-truncated>{chevron && <span className="context-chevron">{chevron}</span>}{name}</span>
-      <span className="context-track"><span className="context-fill" style={{ width: `${tokens / max * 100}%`, background: color }} /></span>
-      <span className="context-tokens">{fmtCompact(tokens)}</span>
-    </div>
-  )
+  // A row's name tips its own text while that's cut off, or always where it's a path, shown in short
+  const row = (key, name, tokens, { className = '', color, chevron, onClick }) => {
+    const path = pathLabel(name, dir)
+    return (
+      <div key={key} className={`context-row ${className}`} onClick={onClick}>
+        <span className="context-name" data-tooltip-content={name} data-tooltip-place="bottom" data-tooltip-delay-show={800} data-tip-if-truncated={!path || undefined}>{chevron && <span className="context-chevron">{chevron}</span>}{path ? <PathLabel path={path} /> : name}</span>
+        <span className="context-track"><span className="context-fill" style={{ width: `${tokens / max * 100}%`, background: color }} /></span>
+        <span className="context-tokens">{fmtCompact(tokens)}</span>
+      </div>
+    )
+  }
   return (
     <div className="context-usage">
       {parts.flatMap(p => {

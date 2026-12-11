@@ -1,0 +1,8 @@
+/* rtl puts the ellipsis at the path's start; its text still reads and aligns left */
+.path-label {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+}

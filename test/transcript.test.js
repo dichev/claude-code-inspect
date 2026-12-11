@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { flatten, groupTurns, systemGroups, mcpGroupParts, latestServers, tokenPoints, cycleDurations, isContextTurn, unloggedRequestsVersion, contextTokens } from '../src/renderer/sessions/view/transcript.js'
 import { countTokens } from '../src/shared/tokenizer/claudeTokenizer.js'
-import { parseCommand, compactTitle, persistedOutput, attachmentView, advisorTitle } from '../src/renderer/sessions/view/labels.js'
+import { parseCommand, compactTitle, persistedOutput, attachmentView, advisorTitle, pathLabel } from '../src/renderer/sessions/view/labels.js'
 import { SessionParser } from '../src/main/sessions/SessionParser.js'
 
 describe('parseCommand', () => {
@@ -22,6 +22,22 @@ describe('parseCommand', () => {
   it('ignores prose that merely mentions a command tag mid-text', () => {
     expect(parseCommand('the separate `<local-command-stdout>` message stays headerless')).toBe(null)
     expect(parseCommand('we parse the <command-name> tag here')).toBe(null)
+  })
+})
+
+describe('pathLabel', () => {
+  it('shows an absolute path without its note', () => {
+    expect(pathLabel('D:\\AI\\biz\\bio\\Alisa.md (staff)')).toBe('D:\\AI\\biz\\bio\\Alisa.md')
+    expect(pathLabel('~/.claude/CLAUDE.md')).toBe('~/.claude/CLAUDE.md')
+  })
+
+  it('is null for a name that isn\'t an absolute path', () => {
+    expect(['CLAUDE.md (Project)', 'Environment: D:\\AI\\x', 'a/CLAUDE.md'].map(name => pathLabel(name))).toEqual([null, null, null])
+  })
+
+  it('takes a path inside the directory as relative to it, its case aside', () => {
+    const names = ['d:\\Biz\\owner\\.claude\\rules\\ui.md', 'D:\\biz\\owner\\role.md (your role)', 'D:\\biz\\owners.md']
+    expect(names.map(name => pathLabel(name, 'D:\\biz\\owner'))).toEqual(['.claude\\rules\\ui.md', 'role.md', 'D:\\biz\\owners.md'])
   })
 })
 

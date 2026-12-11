@@ -14,6 +14,14 @@ export const humanize = type => type.replace(/[_-]/g, ' ').replace(/^./, c => c.
 export const clip = (s, n = 100) => { s = String(s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s }
 const basename = p => p ? String(p).split(/[\\/]/).pop() : ''
 
+// A name that's an absolute path, as its row shows it: without its closing "(…)", relative to `dir` where inside it. Null for any other name
+export function pathLabel(name, dir) {
+  if (!/^(?:[a-z]:)?[\\/]|^~[\\/]/i.test(name)) return null
+  const path   = name.replace(/ \([^()]*\)$/, '')
+  const inside = dir && path.length > dir.length && path.slice(0, dir.length).toLowerCase() === dir.toLowerCase() && /[\\/]/.test(path[dir.length])
+  return inside ? path.slice(dir.length + 1) : path
+}
+
 const TOOL_ARG_SUMMARY = {
   Bash: i => i.command,
   Read: i => basename(i.file_path),
