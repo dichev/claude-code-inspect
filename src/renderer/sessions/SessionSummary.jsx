@@ -13,7 +13,7 @@ import AgentOutput from '../agent/AgentOutput.jsx'
 import HelpTip from '../ui/HelpTip.jsx'
 import './SessionSummary.css'
 
-export default function SessionSummary({ meta, items, turns, events, instructions, requestLog, debugLog, agent, at, onJump, granularity = 'day' }) {
+export default function SessionSummary({ meta, items, turns, events, instructions, requestLog, debugLog, agent, at, onJump, breakdown, granularity = 'day' }) {
   const timeFormat = granularity === 'day' ? 'pp' : 'MMM d, pp'
   const wallDuration = meta.lastActivityAt - meta.startedAt
   const cost = meta.cost
@@ -31,7 +31,7 @@ export default function SessionSummary({ meta, items, turns, events, instruction
   const { sofar, point, rough } = figuresAt(meta, turns, instructions, at)
   const t = sofar.tokens
   const stu = sofar.serverToolUse
-  const parts = contextParts(point.turns, point.size)
+  const parts = breakdown ? contextParts(point.turns, point.size) : []
   const { picked, earlier, later } = eventsAt(turns, events, at)
 
   const busy = agent.running || !items

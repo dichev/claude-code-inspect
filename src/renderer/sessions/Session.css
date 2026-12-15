@@ -111,7 +111,7 @@
   overflow-x: hidden; /* the event names beside the timeline's dots run into the margin, cut where there's none */
   scrollbar-gutter: stable; /* a tab that fits the pane doesn't shift the page sideways */
   padding: 22px 16px;
-  container-type: inline-size; /* lets the token timeline collapse to dots when the pane is narrow */
+  container-type: size; /* lets the Instructions' documents fit its height, their tree stacked over them when it's narrow */
 }
 
 .view-tab-pane-row > .session-summary { min-height: 0; }

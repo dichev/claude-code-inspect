@@ -8,7 +8,7 @@ import { TranscriptInstructions } from '../requests/TranscriptInstructions.js'
 import { USER_ATTACHMENTS } from '../../shared/attachments.js'
 import { McpDebugLog } from './McpDebugLog.js'
 import { McpTools } from './McpTools.js'
-import { SessionParser, suffixLabels } from './SessionParser.js'
+import { SessionParser, suffixLabels, typedPrompt } from './SessionParser.js'
 import { SessionsScanner } from './SessionsScanner.js'
 import { MetaCache } from './MetaCache.js'
 import { ProjectResolver } from './ProjectResolver.js'
@@ -126,7 +126,8 @@ export class SessionsReader {
     return { meta, ...await this.read(meta) }
   }
 
-  // The records of the transcript `meta` is of, within `range` (null: all of them), and what its requests sent.
+  // The records of the transcript `meta` is of, within `range` (null: all of them), what its requests sent, and the prompt it
+  // opened with, before the range too.
   // Always parses the whole file from 0: the parser's running token totals only stamp
   // correctly from a fresh start, so live updates re-read rather than resume at an offset.
   async read(meta, range = null) {
@@ -143,6 +144,7 @@ export class SessionsReader {
     const mcpTools = new McpTools()
     const loop = []
     let start = null // what the conversation's first request sent — its context on any day
+    let openingPrompt = null
     // fed ahead of the range filter, so what was sent before the period isn't listed again
     const feed = (obj, shown) => {
       mcpTools.feed(obj)
@@ -152,7 +154,10 @@ export class SessionsReader {
       return shown
     }
     for (const obj of source.records) feed(obj, inRange(obj.timestamp, range))
-    await reader.stream(obj => { if (feed(obj, parser.feed(obj))) items.push(obj) })
+    await reader.stream(obj => {
+      if (obj.type === 'user') openingPrompt ??= typedPrompt(obj)
+      if (feed(obj, parser.feed(obj))) items.push(obj)
+    })
     const own = await sides
     const shown = list => list.filter(s => inRange(s.timestamp, range))
     const side = [...own.strips, ...shown(source.side)]
@@ -178,7 +183,8 @@ export class SessionsReader {
     // The proxy's and debug logs are passed on for the AI agent to read.
     const mcp = mcpTools.turns(range)
     const debugLog = await debugLogOf(reader)?.fillIn(mcp, mcpTools.processStarts()) ?? null
-    return { items, instructions: { loop: loopStrips, side, compacts, mcp }, requestLog: await requests.exists() ? requests.filePath : null, debugLog }
+    const requestLog = await requests.exists() ? requests.filePath : null
+    return { items, openingPrompt, instructions: { loop: loopStrips, side, compacts, mcp }, requestLog, debugLog }
   }
 
   // Captured API requests for the session `meta` is of (see bin/proxy.mjs), within `range` as read is.

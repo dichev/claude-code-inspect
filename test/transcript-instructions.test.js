@@ -96,6 +96,16 @@ describe('SessionsReader.read — the loop\'s strips', () => {
     expect(instructions.loop.map(s => s.file_path)).toEqual(['System Prompt', 'System Tools', 'D:\\proj\\CLAUDE.md', 'Tools added'])
   })
 
+  it('tells the prompt the session opened with from before the period, without the reminders before it', async () => {
+    const prompt = (timestamp, content) => ({ type: 'user', timestamp, message: { role: 'user', content } })
+    const file   = path.join(dir, `${crypto.randomUUID()}.jsonl`)
+    const typed  = [prompt('2026-10-17T10:00:00.000Z', '<command-name>/model</command-name>'), prompt('2026-10-17T10:01:00.000Z', '<system-reminder>a scratch folder</system-reminder>\nbuild it'), prompt('2026-10-18T09:00:00.000Z', 'commit')]
+    fs.writeFileSync(file, typed.map(l => JSON.stringify(l)).join('\n') + '\n')
+    const { items, openingPrompt } = await readDay(file, '2026-10-18')
+    expect(openingPrompt).toBe('build it')
+    expect(items.map(o => o.message.content)).toEqual(['commit'])
+  })
+
   it('shows an @-mentioned file with the prompt, not among the System strips', async () => {
     const called = '<system-reminder>\nCalled the Read tool with the following input: {"file_path":"D:\\\\proj\\\\PLAN.md"}\n</system-reminder>'
     const result = '<system-reminder>\nResult of calling the Read tool:\n1\t# Plan\n</system-reminder>'

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { flatten, groupTurns, systemGroups, mcpGroupParts, latestServers, tokenPoints, cycleDurations, isContextTurn, unloggedRequestsVersion, contextTokens } from '../src/renderer/sessions/view/transcript.js'
 import { countTokens } from '../src/shared/tokenizer/claudeTokenizer.js'
 import { parseCommand, compactTitle, persistedOutput, attachmentView, advisorTitle, blockView, pathLabel } from '../src/renderer/sessions/view/labels.js'
-import { SessionParser } from '../src/main/sessions/SessionParser.js'
+import { SessionParser, typedPrompt } from '../src/main/sessions/SessionParser.js'
 
 describe('parseCommand', () => {
   it('parses a slash-command record', () => {
@@ -691,6 +691,7 @@ describe('flatten — compaction', () => {
     const parser = new SessionParser({ sessionId: 's1', filePath: 's1.jsonl' })
     for (const l of [summary, boundary, prompt]) parser.feed(structuredClone(l))
     expect(parser.meta.firstUserPrompt).toBe('next task')
+    expect(typedPrompt(summary)).toBe(null)
   })
 })
 

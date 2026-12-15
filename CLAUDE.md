@@ -50,7 +50,7 @@ Every `src/` folder is listed; files are left out. Not a hard constraint — res
 │       ├── assets/                 images imported by the UI
 │       ├── mcp/                    the MCP tools debug panel (View → MCP tools)
 │       ├── projects/               the project tabs atop the window, filtering the timeline and the list
-│       ├── sessions/               session list + detail views (Conversation/JSONL/Requests tabs) + the summary's parts (context/, events/, spend/)
+│       ├── sessions/               session list + detail views (Conversation/Instructions/JSONL/Requests tabs) + the summary's parts (context/, events/, spend/) + what counts as an instruction, for the Instructions tab (instructions/)
 │       ├── timeline/               period views (Daily/Weekly/Monthly) + the work-hours band
 │       ├── ui/                     generic primitives + the status bar
 │       ├── usage/                  what /usage says is using the plan's limits, shown in the empty detail pane
