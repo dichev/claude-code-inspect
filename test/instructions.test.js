@@ -200,10 +200,10 @@ describe('instructionRows', () => {
 
   it('sections a tab\'s tree: memory files by type, a listing by its items, the other instructions by kind', () => {
     const memory = (name, memory_type) => ({ ...strip(`/${name}`), name, memory_type, timestamp: at(1) })
-    const loop   = [memory('a.md', 'User'), memory('b.md', 'Project')]
+    const loop   = [memory('a.md', 'User'), memory('/p/.claude/rules/r.md', 'Project'), memory('b.md', 'Project')]
     const { start, later } = instructionSides(instructionRows(flatten([skills('s1', 1), user('p1', 1), reply('a1', 2), { ...att('task_reminder'), timestamp: at(3) }], { loop })))
     const read = t => sectionsOf(t).map(s => [s.name, s.docs.map(d => d.items?.map(i => i.name) ?? d.name ?? d.kind)])
-    expect(start.map(read)).toEqual([[['Project', ['b.md']], ['User', ['a.md']]], [[undefined, [['dataviz']]]]])
+    expect(start.map(read)).toEqual([[['Project', ['b.md', '/p/.claude/rules/r.md']], ['User', ['a.md']]], [[undefined, [['dataviz']]]]])
     expect(read(tab(later, 'others'))).toEqual([['System messages', ['messages']]])
   })
 })

@@ -2,6 +2,7 @@ import { format } from 'date-fns'
 import { fmtCompact, fmtDuration, plural } from '../../utils/formatting.js'
 import { listedEntries, mcpSections } from '../../../shared/listings.js'
 import { contextSize } from '../../../shared/usage.js'
+import { renderedTexts } from '../../../shared/attachments.js'
 
 // How transcript records read on screen: titles and parsed tags, shared by ConversationView,
 // MarkdownSession and the session list.
@@ -72,6 +73,9 @@ export function parseCommand(text) {
     caveat:  field('local-command-caveat'),
   }
 }
+
+// A parsed command as typed: its name, or its message where it has none, then its args
+export const commandLine = c => `${c.name || c.message} ${c.args}`.trim()
 
 // Claude Code logs an Esc (or a rejected permission prompt) as this plain user text
 export const interruptLabel = text => typeof text === 'string' && text.match(/^\[(Request interrupted by user(?: for tool use)?)\]$/)?.[1]
@@ -246,7 +250,7 @@ function genericAttachment(att, rendered) {
 }
 
 // The text the model actually read for an attachment, minus the system-reminder wrapper
-const renderedText = rendered => (rendered ?? []).map(r => r?.content).filter(c => typeof c === 'string').join('\n')
+const renderedText = rendered => renderedTexts(rendered).join('\n')
   .replace(/<\/?system-reminder>/g, '').trim()
 export const attachmentView = (att, rendered) => (ATTACHMENT_RENDERERS[att?.type] ?? genericAttachment)(att, renderedText(rendered))
 // A raw record dump is our rendering, not text the model read — counting it would be noise

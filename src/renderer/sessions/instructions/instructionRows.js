@@ -98,8 +98,12 @@ const MEMORY_TYPES = { Local: 'Local', Project: 'Project', User: 'User', Auto: '
 const TYPE_ORDER   = Object.keys(MEMORY_TYPES)
 const typeRank     = type => TYPE_ORDER.includes(type) ? TYPE_ORDER.indexOf(type) : TYPE_ORDER.length
 
+// A type's standard files (CLAUDE.md, AGENTS.md, named bare, see claudeMarkers) ahead of the rest, as .claude/rules/*.md
+const standardFirst = docs => docs.toSorted((a, b) => isPathName(a) - isPathName(b))
+const isPathName    = d => /[\\/]/.test(d.name ?? d.label)
+
 // A tab's documents as the sections of its tree, [{ key, name, docs }]: an initial tab's under its name, its memory files by type, as
-// /context tells them apart, each `name`d without it, its listings under none, each heading its own `items`; the user's prompts in order;
+// /context tells them apart, each `name`d without it, standard files first; its listings under none, each heading its own `items`; the user's prompts in order;
 // the other instructions by kind; a conversation tab's (see conversationTabs) as they are
 export function sectionsOf({ key, name, entries, rows, docs }) {
   if (docs) return [{ key, name, docs }]
@@ -110,7 +114,8 @@ export function sectionsOf({ key, name, entries, rows, docs }) {
   if (own.some(d => d.items)) return [{ key, docs: own }]
   if (key !== 'memory') return [{ key, name, docs: own }]
   const types = Object.groupBy(own.map(d => ({ ...d, name: d.block.it?.name })), d => d.block.it?.memory_type || name)
-  return Object.entries(types).sort(([a], [b]) => typeRank(a) - typeRank(b)).map(([type, docs]) => ({ key: type, name: MEMORY_TYPES[type] ?? type, docs }))
+  return Object.entries(types).sort(([a], [b]) => typeRank(a) - typeRank(b))
+    .map(([type, docs]) => ({ key: type, name: MEMORY_TYPES[type] ?? type, docs: standardFirst(docs) }))
 }
 
 // A prompt's row as a document titled by the prompt, what it attached among its `parts`

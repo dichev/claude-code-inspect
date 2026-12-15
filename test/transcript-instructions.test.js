@@ -49,6 +49,7 @@ describe('TranscriptInstructions', () => {
     const keys = new Set(lines.flatMap(l => transcript.feed(l)).map(s => s.hash))
     const attachment = text => ({ type: 'attachment', rendered: [{ content: text }] })
     expect(TranscriptInstructions.listed(attachment(claudeMd.content[0].text), keys)).toBe(true) // its one memory file
+    expect(TranscriptInstructions.listed({ type: 'attachment', rendered: [{ content: [claudeMd.content[0]] }] }, keys)).toBe(true) // as text blocks
     expect(TranscriptInstructions.listed(attachment('<system-reminder>\nTools added\n</system-reminder>'), keys)).toBe(true)
     expect(TranscriptInstructions.listed(attachment("<system-reminder>\nToday's date is 2026-10-17.\n</system-reminder>"), keys)).toBe(false)
     expect(TranscriptInstructions.listed({ type: 'attachment' }, keys)).toBe(false) // nothing injected

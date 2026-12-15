@@ -163,7 +163,7 @@ export default function App() {
       defaultLayout={rootLayout}
       onLayoutChanged={onRootLayoutChanged}
     >
-      <Panel id="gantt" defaultSize={450} minSize={180} className="gantt-pane">
+      <Panel id="gantt" defaultSize={270} minSize={180} className="gantt-pane">
         <div className="gantt-body">
           <GanttChart
             dayRange={dayRange}

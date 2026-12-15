@@ -1,7 +1,7 @@
 import { fmtCompact, fmtUSD, plural } from '../utils/formatting.js'
 import { THRESHOLDS as T } from '../utils/thresholds.js'
 import { cacheAdvice, missLoss, missCount, notAdditive, CACHE_LABELS } from '../utils/cacheAdvice.js'
-import { parseCommand, EXPERIMENT_TIP } from './view/labels.js'
+import { commandLine, parseCommand, EXPERIMENT_TIP } from './view/labels.js'
 import { subagentClusters, isJournal } from '../utils/subagents.js'
 
 // What the session list shows, apart from how it draws it: which sessions, in what order, under which rows, and each row's
@@ -24,7 +24,7 @@ const labelCommand = s => !(s.agentDescription || s.aiTitle || s.summary || s.fi
 
 function sessionLabel(s) {
   const c = labelCommand(s)
-  return c ? `${c.name || c.message} ${c.args}` : (s.agentDescription || s.aiTitle || s.summary || s.firstUserPrompt || s.sessionId || '')
+  return c ? commandLine(c) : (s.agentDescription || s.aiTitle || s.summary || s.firstUserPrompt || s.sessionId || '')
 }
 
 // The filter box: the sessions holding `text` in what names them or where they ran. A subagent is held by its session's id too, so that id lists them with it.

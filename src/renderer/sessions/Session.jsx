@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { History } from 'lucide-react'
+import { ArrowLeftRight, Braces, History, Library, MessagesSquare } from 'lucide-react'
 import ConversationView from './view/ConversationView.jsx'
 import JsonlView from './view/JsonlView.jsx'
 import RequestsView from './view/RequestsView.jsx'
@@ -7,6 +7,7 @@ import SessionSummary from './SessionSummary.jsx'
 import { sessionEvents } from './events/sessionEvents.js'
 import { contextWindow, flatten, FILTERS } from './view/transcript.js'
 import { contextHolding } from './context/contextParts.js'
+import { commandLine, parseCommand } from './view/labels.js'
 import InstructionsView from './instructions/InstructionsView.jsx'
 import MultiPicker from '../ui/MultiPicker.jsx'
 import Toggle from '../ui/Toggle.jsx'
@@ -33,6 +34,9 @@ function SweptNotice({ settings }) {
     </Notice>
   )
 }
+
+// A session that sent no prompt opens with the command it ran (/usage), as typed
+const typedCommand = text => { const c = parseCommand(text); return c && commandLine(c) }
 
 const NOT_READ = { items: null, openingPrompt: null, instructions: {}, requestLog: null, debugLog: null }
 
@@ -79,10 +83,10 @@ function topRow(pane) {
 }
 
 const TABS = [
-  { key: 'instructions', label: 'Instructions' },
-  { key: 'conversation', label: 'Conversation' },
-  { key: 'jsonl', label: 'Raw Logs' },
-  { key: 'requests', label: 'API Requests' },
+  { key: 'instructions', label: 'Instructions', icon: Library },
+  { key: 'conversation', label: 'Conversation', icon: MessagesSquare },
+  { key: 'jsonl', label: 'Raw Logs', icon: Braces },
+  { key: 'requests', label: 'API Requests', icon: ArrowLeftRight },
 ]
 
 export default function Session({ meta, missing, date, granularity = 'day', onShowPeriodOf }) {
@@ -187,13 +191,13 @@ export default function Session({ meta, missing, date, granularity = 'day', onSh
               <div className="view-tab-pane-main">
                 <div className="view-tabs-bar">
                   <div className="view-tabs">
-                    {TABS.map(({ key, label }) => (
+                    {TABS.map(({ key, label, icon: Icon }) => (
                       <button
                         key={key}
                         type="button"
                         className={`view-tab${mode === key ? ' active' : ''}`}
                         onClick={() => { setMode(key); setAt(null) }}
-                      >{label}</button>
+                      ><Icon size={14} />{label}</button>
                     ))}
                   </div>
                   <div className="view-tabs-tools">
@@ -215,7 +219,7 @@ export default function Session({ meta, missing, date, granularity = 'day', onSh
                     {items ? (
                       <InstructionsView
                         items={items} turns={turns} dir={meta.project} mark={at} onMark={setAt}
-                        about={{ title: meta.customTitle || meta.aiTitle || meta.summary, prompt: openingPrompt ?? meta.firstUserPrompt, byAgent: meta.startedBy === 'agent' }}
+                        about={{ title: meta.customTitle || meta.aiTitle || meta.summary, prompt: openingPrompt ?? meta.firstUserPrompt ?? typedCommand(meta.firstUserCommand), byAgent: meta.startedBy === 'agent' }}
                         context={{ ...contextHolding(meta, turns, instructions, at), limit: contextWindow(meta.models), continuesFrom: meta.continuesFrom }}
                       />
                     ) : loading}

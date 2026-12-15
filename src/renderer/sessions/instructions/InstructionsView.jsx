@@ -20,20 +20,22 @@ import './InstructionsView.css'
 // bar of what the context holding the `mark` keeps of them and two tabs, the user's prompts and the other instructions; and
 // everything else in that `context` (see contextHolding), a bar of all that fills it and a tab of each kind of the conversation.
 // A `mark` past the start, while a start tab shows, switches to the first later tab. A document's path inside `dir` (the session's)
-// shows relative to it. Atop all, what the session is `about`: its title and first prompt
+// shows relative to it. The initial side opens on what the session is `about` in their place, no tab picked: its title and first prompt
 export default function InstructionsView({ items, turns, dir, context, about, mark = null, onMark }) {
   const groups           = groupTurns(turns)
   const end              = contextHeld(turns)
   const rows             = instructionRows(turns, groups, end)
   const { start, later } = instructionSides(rows)
   const talk             = conversationTabs(turns, groups, end)
-  const [tab, setTab]    = useState(null) // null: the first
+  const [tab, setTab]    = useState(null) // null: none, what the session is about shown under the initial side's bar
   const [seen, setSeen]  = useState(mark)
   const [scale, zoomRef] = useMouseFontScale('font-scale.instructions')
   const sides  = [{ key: 'initial', tabs: start }, { key: 'later', tabs: later }, { key: 'rest', tabs: [...talk, UNSPLIT] }] // a bar's share of a side whole has its key
   const tabs   = sides.flatMap(s => s.tabs)
-  const shown  = tabs.find(t => t.key === tab) ?? tabs[0]
-  const side   = sides.find(s => s.tabs.includes(shown))
+  const intro  = Boolean(start.length && (about.title || about.prompt)) // what the session is about, the initial side's first view
+  const opens  = key => { const s = sides.find(s => s.key === key); return !s ? key : s === sides[0] && intro ? null : s.tabs[0].key } // a tab, or a side's first view
+  const shown  = tabs.find(t => t.key === tab) ?? (intro ? null : tabs[0])
+  const side   = shown ? sides.find(s => s.tabs.includes(shown)) : sides[0]
   const marked = mark == null ? -1 : rowIndex(groups, mark)
   const at     = marked < 0 ? groups.length - 1 : marked // the conversation row whose context shows, the end's where none is marked
   if (seen !== mark) {
@@ -46,26 +48,26 @@ export default function InstructionsView({ items, turns, dir, context, about, ma
   const kept     = later.map(t => ({ key: t.key, name: t.name, tokens: held[t.key] })) // the later instructions the context holds
   const parts    = side.key === 'initial' ? start : side.key === 'later' ? [initial, ...kept]
     : heldParts([initial, { key: 'later', name: SIDES.later, tokens: sum(kept) }], talk, conversationTokens(point), context.point.size)
-  const sections = shown === UNSPLIT ? null : sectionsOf(shown)
-  const total    = sections ? sum(sections.flatMap(s => s.docs)) : parts.find(p => p.key === UNSPLIT.key).tokens
+  const sections = shown && shown !== UNSPLIT && sectionsOf(shown)
+  const total    = !shown ? null : sections ? sum(sections.flatMap(s => s.docs)) : parts.find(p => p.key === UNSPLIT.key).tokens
   const limit    = fmtCompact(context.limit).replace('.0', '')
   const atMark   = marked >= 0 && ` at ${format(groups[marked].turns[0].ts, 'HH:mm')}`
   return (
     <div ref={zoomRef} className="instructions-view" style={{ '--font-scale': scale }}>
       <OldCliNotice items={items} />
-      <About {...about} />
       <section className="instructions-top">
         <div className="instructions-sides" role="tablist">
           {sides.filter(s => s.tabs.length).map(s => (
-            <button key={s.key} type="button" role="tab" aria-selected={s === side} onClick={() => s !== side && setTab(s.tabs[0].key)}>{SIDES[s.key]}</button>
+            <button key={s.key} type="button" role="tab" aria-selected={s === side} onClick={() => s !== side && setTab(opens(s.key))}>{SIDES[s.key]}</button>
           ))}
-          {side.key === 'initial' ? <span><ApproxValue tokens={sum(parts)} /> of {limit} tokens</span>
+          {side.key === 'initial' ? <span><ApproxValue tokens={sum(parts)} /></span>
             : side.key === 'later' ? <span>{format(shown.rows[0].ts, 'HH:mm')} – {format(shown.rows.at(-1).ts, 'HH:mm')} · <ApproxValue tokens={sum(kept)} /> in context{atMark}</span>
             : <span>context {context.rough && '~ '}{fmtCompact(context.point.size)} of {limit} tokens{atMark}</span>}
         </div>
-        <ContextBar parts={parts} tabs={side.tabs} shown={shown.key} onPick={key => setTab(sides.find(s => s.key === key)?.tabs[0].key ?? key)} />
-        <Tabs tabs={side.tabs} shown={shown} total={total} onPick={setTab} />
-        {sections ? <Documents key={shown.key} sections={sections} dir={dir} at={at} onMark={side.key === 'initial' ? undefined : onMark} />
+        <ContextBar parts={parts} tabs={side.tabs} shown={shown?.key} onPick={key => setTab(opens(key))} />
+        <Tabs tabs={side.tabs} about={side === sides[0] && intro && about} shown={shown} total={total} onPick={setTab} />
+        {!shown ? <About {...about} />
+          : sections ? <Documents key={shown.key} sections={sections} dir={dir} at={at} onMark={side.key === 'initial' ? undefined : onMark} />
           : <Unsplit tokens={total} thinking={encryptedThinking(point)} continuesFrom={context.continuesFrom} />}
       </section>
     </div>
@@ -123,7 +125,7 @@ const BAR_SCALE = 200_000 // the bar's full width, so sessions compare at a glan
 function ContextBar({ parts, tabs, shown, onPick }) {
   const shares = parts.filter(p => p.tokens > 0)
   const total  = sum(shares)
-  const tip    = p => `${p.name}: ~ ${fmtCompact(p.tokens)} tokens, ${Math.round(p.tokens / total * 100)}%${p.note ? `\n${p.note}` : ''}`
+  const tip    = p => `${p.name}: ~ ${fmtCompact(p.tokens)} tokens${p.note ? `\n${p.note}` : ''}`
   const over   = total - BAR_SCALE // what the bar cuts, told at its right
   return (
     <div className="instructions-bar-row">
@@ -138,9 +140,11 @@ function ContextBar({ parts, tabs, shown, onPick }) {
   )
 }
 
-// A side's tabs, the `shown` one's `total` tokens at the right, over the tree's
-const Tabs = ({ tabs, shown, total, onPick }) => (
+// A side's tabs, the `shown` one's `total` tokens at the right, over the tree's; before them, where given, one of what the session is
+// `about`, shown while none of them is
+const Tabs = ({ tabs, about, shown, total, onPick }) => (
   <div className="instructions-tabs" role="tablist">
+    {about && <button type="button" role="tab" aria-selected={!shown} className="tint-prompts" onClick={() => onPick(null)}><span>{about.prompt ? 'Prompt' : 'Title'}</span></button>}
     {tabs.map(tab => (
       <button key={tab.key} type="button" role="tab" aria-selected={tab === shown} className={`tint-${tab.key}`} onClick={() => onPick(tab.key)}>
         <span data-tooltip-content={tab.name} data-tip-if-truncated>{tab.name}</span>
@@ -172,7 +176,7 @@ function Documents({ sections, dir, at, onMark }) {
       {d.divider && <div className="tree-divider" data-tooltip-content={d.divider} data-tip-if-truncated>{d.divider}</div>}
       <button type="button" className={[d.items && 'tree-section-head', d.dim && 'dim'].filter(Boolean).join(' ') || undefined} aria-current={(!d.items && d === doc) || undefined} onClick={() => pick(d)}>
         {onMark && <time>{format(d.ts, 'HH:mm')}</time>}
-        <TreeLabel name={d.name ?? d.label} label={d.label} note={d.note} dir={dir} />
+        <TreeLabel name={d.name ?? d.label} note={d.note} file={d.block?.it?.file_path} dir={dir} />
         <ApproxTokens tokens={d.tokens} />
       </button>
       {d.items && (
@@ -210,11 +214,13 @@ function scrollToItem(el, name) {
   item.animate([{ backgroundColor: flash }, { backgroundColor: 'transparent' }], { duration: 700, easing: 'ease-out' })
 }
 
-// A document's name in the tree, a path in short: tipped with its `label` and note, or only while cut off where it has neither to add
-function TreeLabel({ name, label, note, dir }) {
-  const path = pathLabel(name, dir)
+// A document's name in the tree, a path in short, a `file` inside `dir` by its path there even where named bare (AGENTS.md): tipped with
+// its note, or with itself only while cut off, the document heading its absolute path
+function TreeLabel({ name, note, file, dir }) {
+  const inside = pathLabel(file ?? '', dir)
+  const path   = inside && !isPath(inside) ? inside : pathLabel(name, dir)
   return (
-    <span className="tree-label" data-tooltip-content={[label, note].filter(Boolean).join('\n')} data-tip-if-truncated={(!path && !note) || undefined}>
+    <span className="tree-label" data-tooltip-content={[path ?? name, note].filter(Boolean).join('\n')} data-tip-if-truncated={!note || undefined}>
       {path ? <PathLabel path={path} /> : name}
     </span>
   )

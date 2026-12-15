@@ -1,4 +1,5 @@
 import { RequestParser } from './RequestParser.js'
+import { renderedTexts } from '../../shared/attachments.js'
 
 // Since 2.1.300 the transcript logs the loop's requests: system + tools per change (api-request-shape),
 // each injected message once (api-request-blob), then the request — the rest of it is plain turns.
@@ -19,7 +20,7 @@ export class TranscriptInstructions {
 
   // The strips an attachment's rendered text makes
   static injected(obj) {
-    const texts = (obj.rendered ?? []).map(r => r.content).filter(t => typeof t === 'string')
+    const texts = renderedTexts(obj.rendered)
     return new RequestParser().strips({ request: { messages: [{ role: 'user', content: texts.map(text => ({ type: 'text', text })) }] } })
   }
 
