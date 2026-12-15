@@ -1,7 +1,9 @@
 import { countTokens } from '../../../shared/tokenizer/claudeTokenizer.js'
 import { contextSize } from '../../../shared/usage.js'
-import { blockTokens, contentText, contextTokens, groupOf, groupTurns, rowIndex } from '../view/transcript.js'
-import { blockView, humanize, isClearTurn, isCounted } from '../view/labels.js'
+import { blockTokens, contextTokens, groupOf, groupTurns, rowIndex } from '../view/transcript.js'
+import { blockView, humanize } from '../view/labels.js'
+import { contextHeld, messageKind } from './contextHeld.js'
+import { blockParts, fitTo } from './blockParts.js'
 import { totalsBy } from './totalsBy.js'
 
 // Claude Desktop's categories, in a fixed order so the rows stay put. Its System tools is smaller and its Messages larger by Skills:
@@ -17,27 +19,19 @@ const mcpServer = name => name.match(/^mcp__(.+?)__/)?.[1]
 
 const plugin = name => name.match(/^([\w.-]+):/)?.[1]
 
-// A System row block's category, with the kind of Messages it counts as where Claude Desktop has no row for it:
-// the deferred tools' names, the agent listing and the reminders Claude Code injects all reach the model as message text
-function place(group, type) {
-  if (type === 'Deferred Tools' || type === 'deferred_tools_delta') return ['messages', 'Deferred tool names']
-  if (group === 'tools') return ['systemTools'] // system ones until their names say MCP
-  if (group === 'agents') return ['messages', 'Agent types']
-  if (group === 'context') return ['messages', 'Session context']
-  return [group]
+// A System row block's category, with the kind of Messages it counts as where Claude Desktop has no row for it (see messageKind)
+function place(b) {
+  const kind  = messageKind(b)
+  const group = groupOf(b)
+  return kind ? ['messages', kind] : [group === 'tools' ? 'systemTools' : group] // system ones until their names say MCP
 }
 
-// A System row block as the breakdown counts it: what a re-send replaces (the system prompt, a memory file, a listing a retried
-// prompt sends again word for word — the rest adds up, as tools and reminders do), its category, its name and listed items
+// A System row block as the breakdown counts it: its category, its name and listed items
 const contextUnit = b => {
-  const [key, kind] = place(groupOf(b), b.attachment?.type ?? b.it.file_path)
-  if (b.type === 'attachment') {
-    const view = blockView(b)
-    return { b, id: view.body, key, name: kind ?? humanize(b.attachment.type), items: view.items ?? [] }
-  }
+  const [key, kind] = place(b)
+  if (b.type === 'attachment') return { b, key, name: kind ?? humanize(b.attachment.type), items: blockView(b).items ?? [] }
   const { it } = b
-  const id = key === 'prompt' || key === 'memory' ? it.file_path : it.hash
-  return { b, id, key, name: kind ?? (it.name ? `${it.name}${it.memory_type ? ` (${it.memory_type})` : ''}` : it.file_path), items: it.items ?? [] }
+  return { b, key, name: kind ?? (it.name ? `${it.name}${it.memory_type ? ` (${it.memory_type})` : ''}` : it.file_path), items: it.items ?? [] }
 }
 
 // Where a listed item counts: an MCP tool under its server, a namespaced skill (plugin:skill) under its namespace
@@ -52,35 +46,19 @@ function itemPlace(unit, name) {
   return [unit.key, from ?? 'Built-in & user']
 }
 
-// What a conversation block adds to the context, as [kind, text] pairs. The System rows' folded attachments are counted
-// in their own categories already; images and encrypted thinking can't be sized from the transcript
-function messageTexts(t, b) {
-  if (t.role === 'compact') return [['Compact summary', b.summary]]
-  if (b.type === 'text') return [[t.role === 'user' ? 'User messages' : t.role === 'assistant' ? 'Claude messages' : 'System messages', b.text]]
-  if (b.type === 'structured_output') return [['Claude messages', JSON.stringify(b.data)]]
-  if (b.type === 'thinking') return [['Thinking', b.thinking]]
-  if (b.type === 'tool_use') return [['Tool calls', JSON.stringify(b.input)], ['Tool results', contentText(b.result?.content)]]
-  if (b.type === 'tool_result') return [['Tool results', contentText(b.content)]]
-  if (b.type === 'skill') return [['Tool results', b.text]]
-  if (b.type === 'attachment' && isCounted(b) && !(t.role === 'system' && b.folded)) return [[t.role === 'system' ? 'System messages' : 'Attachments', blockView(b).body]]
-  return []
-}
-
-// Messages' size split by kind: the System rows' own kinds (`listed`), then an estimate of `turns`, those since the last compaction.
-// Past the size it scales down to fit; short of it the rest stays unsplit: what the API adds itself, earlier periods, images, encrypted thinking
-function messageParts(turns, size, listed) {
+// Messages' size split by kind: the System rows' own kinds (`listed`), then an estimate of the `conversation` the context holds (see
+// blockParts). Past the size it scales down to fit; short of it the rest stays unsplit: what the API adds itself, earlier periods,
+// encrypted thinking
+function messageParts(conversation, size, listed) {
   const sums = new Map(listed)
-  for (const t of turns) {
-    for (const b of t.blocks) {
-      for (const [kind, text] of messageTexts(t, b)) {
-        sums.set(kind, (sums.get(kind) ?? 0) + countTokens(text))
-      }
+  for (const { t, b } of conversation) {
+    for (const { kind, tokens } of blockParts(t, b)) {
+      sums.set(kind, (sums.get(kind) ?? 0) + tokens)
     }
   }
-  const estimated = [...sums.values()].reduce((a, n) => a + n, 0)
-  const scale = Math.min(1, size / estimated)
-  const list = [...sums].map(([name, n]) => ({ name, tokens: Math.round(n * scale) })).filter(c => c.tokens > 0).sort((a, b) => b.tokens - a.tokens)
-  if (size > estimated) list.push({ name: 'API overhead & unsplit', tokens: size - estimated })
+  const [fitted, rest] = fitTo(size, [...sums.values()])
+  const list = [...sums.keys()].map((name, i) => ({ name, tokens: fitted[i] })).filter(c => c.tokens > 0).sort((a, b) => b.tokens - a.tokens)
+  if (rest > 0) list.push({ name: 'API overhead & unsplit', tokens: rest })
   return list
 }
 
@@ -124,27 +102,21 @@ export function contextAt(turns, at) {
 // What the Summary shows at the conversation row `at` (null: the end): what the session had spent by then (`sofar`), the context
 // holding the row (`point`, see contextAt), and whether its size is `rough`, a guess until the reply after a compaction
 export function figuresAt(meta, turns, instructions, at) {
-  const read = at != null && contextAt(turns, at)
-  return {
-    sofar: totalsBy(meta, at == null ? null : rowUntil(turns, at)),
-    point: read || { turns, size: contextTokens(meta, instructions) },
-    rough: meta.contextCompacted && !read,
-  }
+  return { sofar: totalsBy(meta, at == null ? null : rowUntil(turns, at)), ...contextHolding(meta, turns, instructions, at) }
 }
 
-// What fills a context of `size` tokens, as categories of { name, tokens } parts: what its System rows list, then Messages as what's left
+// The context holding the conversation row `at` (null: the end) as figuresAt has it: { point, rough }
+export function contextHolding(meta, turns, instructions, at) {
+  const read = at != null && contextAt(turns, at)
+  return { point: read || { turns, size: contextTokens(meta, instructions) }, rough: meta.contextCompacted && !read }
+}
+
+// What fills a context of `size` tokens made of `turns`, as categories of { name, tokens } parts: what the System rows it holds list
+// (see contextHeld), then Messages as what's left
 export function contextParts(turns, size) {
-  const cut    = Math.max(0, turns.findLastIndex(t => t.role === 'compact' || isClearTurn(t)))
-  const recent = turns.slice(cut)
-  const units  = list => list.filter(t => t.role === 'system').flatMap(t => t.blocks)
-    .filter(b => b.type === 'instruction' || (b.type === 'attachment' && b.folded && isCounted(b))).map(contextUnit)
-  // A compaction or /clear drops the messages before it and what they carried: attachments, and the strips of a Messages kind sent again since.
-  // The other strips from before it still count: they're listed only when first sent, so a re-send word for word shows nowhere
-  const since  = units(recent)
-  const again  = new Set(since.filter(u => u.key === 'messages').map(u => u.name))
-  const kept   = units(turns.slice(0, cut)).filter(u => u.b.type === 'instruction' && !(u.key === 'messages' && again.has(u.name)))
-  const latest = new Map([...kept, ...since].map(u => [u.id, u]))
-  if (!latest.size) return []
+  const held  = [...contextHeld(turns).values()]
+  const units = held.filter(h => h.id != null).map(h => contextUnit(h.b))
+  if (!units.length) return []
   const groups = new Map()
   const add = ([key, name], tokens) => {
     if (!groups.has(key)) groups.set(key, new Map())
@@ -152,10 +124,10 @@ export function contextParts(turns, size) {
     children.set(name, (children.get(name) ?? 0) + tokens)
   }
   // A deferred tool's definition is in the context only through the ToolSearch result naming it, a message like the rest
-  const found = new Set(recent.flatMap(t => t.blocks).flatMap(b => b.result?.content ?? b.content ?? []).filter(c => c?.type === 'tool_reference').map(c => c.tool_name))
+  const found = new Set(held.flatMap(h => h.b.result?.content ?? h.b.content ?? []).filter(c => c?.type === 'tool_reference').map(c => c.tool_name))
   // A tool defined anew replaces its earlier definition
-  const defined = new Map([...latest.values()].flatMap(u => u.key === 'systemTools' ? u.items.map(it => [it.name, it]) : []))
-  for (const unit of latest.values()) {
+  const defined = new Map(units.flatMap(u => u.key === 'systemTools' ? u.items.map(it => [it.name, it]) : []))
+  for (const unit of units) {
     if (!unit.items.length) add([unit.key, unit.name], blockTokens(unit.b))
     const counted = unit.items.filter(it => (unit.key !== 'systemTools' || defined.get(it.name) === it) && (!it.deferred || found.has(it.name)))
     for (const it of counted) {
@@ -169,7 +141,8 @@ export function contextParts(turns, size) {
     return { key, name: CATEGORIES[key], tokens: list.reduce((a, c) => a + c.tokens, 0), children: list }
   })
   const messages = size - parts.reduce((a, p) => a + p.tokens, 0)
-  if (messages > 0) parts.push({ key: 'messages', name: CATEGORIES.messages, tokens: messages, children: messageParts(recent, messages, listed) })
+  // a System row's block is counted in its own category already
+  if (messages > 0) parts.push({ key: 'messages', name: CATEGORIES.messages, tokens: messages, children: messageParts(held.filter(h => h.id == null), messages, listed) })
   return parts.filter(p => p.tokens > 0).sort((a, b) => ORDER.indexOf(a.key) - ORDER.indexOf(b.key))
 }
 
