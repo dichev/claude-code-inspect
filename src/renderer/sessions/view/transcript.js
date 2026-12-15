@@ -387,7 +387,7 @@ export const isContextTurn = t => t.blocks.every(b => b.type === 'attachment' &&
 // What Claude says to the user: its text, or its answer in the form an SDK app asked for
 export const isReply = b => b.type === 'text' || b.type === 'structured_output'
 
-const isConversation = t => ['user', 'assistant', 'tool'].includes(t.role) && !isContextTurn(t)
+export const isConversation = t => ['user', 'assistant', 'tool'].includes(t.role) && !isContextTurn(t)
 
 export const blockTokens = b => b.type === 'instruction' ? countTokens(b.it.content) : isCounted(b) ? countTokens(blockView(b).body) : 0
 

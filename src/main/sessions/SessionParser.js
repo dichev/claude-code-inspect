@@ -78,6 +78,14 @@ const commandLabel = text => ownCopy(text
   .replace(/<command-args>([\s\S]*?)<\/command-args>/, (_, args) => `<command-args>${args.slice(0, LABEL_CHARS)}</command-args>`)
   .slice(0, 2 * LABEL_CHARS))
 
+// A user record's text as typed, whole, without the reminders the CLI puts before it; null for a command, its output, a CLI wrapper
+// or a compaction's summary (see _feedUser)
+export function typedPrompt(obj) {
+  if (obj.isMeta || obj.isCompactSummary) return null
+  const text = extractText(obj.message?.content).replace(/<system-reminder>[\s\S]*?<\/system-reminder>/g, '').trim()
+  return text && !/^<(?:command-|local-command-|scheduled-task)/.test(text) ? text : null
+}
+
 function shortProject(dir, depth) {
   if (!dir) return '(no project)'
   const parts = dir.replace(/\\/g, '/').split('/').filter(Boolean)

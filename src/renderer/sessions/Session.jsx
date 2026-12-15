@@ -5,7 +5,9 @@ import JsonlView from './view/JsonlView.jsx'
 import RequestsView from './view/RequestsView.jsx'
 import SessionSummary from './SessionSummary.jsx'
 import { sessionEvents } from './events/sessionEvents.js'
-import { flatten, FILTERS } from './view/transcript.js'
+import { contextWindow, flatten, FILTERS } from './view/transcript.js'
+import { contextHolding } from './context/contextParts.js'
+import InstructionsView from './instructions/InstructionsView.jsx'
 import MultiPicker from '../ui/MultiPicker.jsx'
 import Toggle from '../ui/Toggle.jsx'
 import Notice from '../ui/Notice.jsx'
@@ -32,7 +34,7 @@ function SweptNotice({ settings }) {
   )
 }
 
-const NOT_READ = { items: null, instructions: {}, requestLog: null, debugLog: null }
+const NOT_READ = { items: null, openingPrompt: null, instructions: {}, requestLog: null, debugLog: null }
 
 // Re-applies a jump as the conversation's height changes, until it holds for a moment or the user scrolls, then calls `done`: a jump
 // into the middle holds by scroll anchoring, but the end doesn't, as rows and their markdown keep mounting in view. Returns what stops it
@@ -77,6 +79,7 @@ function topRow(pane) {
 }
 
 const TABS = [
+  { key: 'instructions', label: 'Instructions' },
   { key: 'conversation', label: 'Conversation' },
   { key: 'jsonl', label: 'Raw Logs' },
   { key: 'requests', label: 'API Requests' },
@@ -85,7 +88,7 @@ const TABS = [
 export default function Session({ meta, missing, date, granularity = 'day', onShowPeriodOf }) {
   const [read, setRead]                 = useState(NOT_READ)
   const [error, setError]               = useState(null)
-  const [mode, setMode]                 = useLocalStorage('session.view-mode', 'conversation')
+  const [mode, setMode]                 = useLocalStorage('session.view-mode', 'instructions')
   const [expandAll, setExpandAll]       = useState(null)
   const [filter, setFilter]             = useState([])
   const [at, setAt]                     = useState(null) // the conversation row the context is shown at (see contextAt): its first turn's uuid, null for the end
@@ -96,7 +99,7 @@ export default function Session({ meta, missing, date, granularity = 'day', onSh
   const filePath = meta?.filePath // not the session id, which can cover several transcripts
   const fileSize = meta?.fileSize
   const desktop  = meta?.entrypoint === 'claude-desktop' // the capture proxy can't reach desktop sessions yet (see ProxySwitch)
-  const { items, instructions, requestLog, debugLog } = read
+  const { items, openingPrompt, instructions, requestLog, debugLog } = read
   const turns = items ? flatten(items, instructions) : []
   const viewKey = `${filePath}|${date}|${granularity}` // what the read (and so an agent answer) covers
   const agent = useAgent(viewKey, meta, read)
@@ -172,6 +175,7 @@ export default function Session({ meta, missing, date, granularity = 'day', onSh
   }
 
   const loadError = error && <ErrorMessage title="Couldn't load this session" error={error} />
+  const loading   = loadError || <div className="empty">Loading conversation…</div>
   const events    = sessionEvents(turns, meta)
 
   return (
@@ -194,11 +198,7 @@ export default function Session({ meta, missing, date, granularity = 'day', onSh
                   </div>
                   <div className="view-tabs-tools">
                     {mode === 'conversation' && <MultiPicker className="view-filter" options={FILTERS} value={filter} onChange={setFilter} allLabel="All messages" />}
-                    <Toggle
-                      checked={!!expandAll}
-                      onChange={v => setExpandAll(v)}
-                      label={mode === 'conversation' ? 'Expand all' : 'Full text'}
-                    />
+                    {mode !== 'instructions' && <Toggle checked={!!expandAll} onChange={setExpandAll} label={mode === 'conversation' ? 'Expand all' : 'Full text'} />}
                   </div>
                 </div>
                 {mode === 'conversation' ? (
@@ -208,7 +208,17 @@ export default function Session({ meta, missing, date, granularity = 'day', onSh
                                continuesFrom={meta.continuesFrom} continuesTo={meta.continuesTo} forkedFrom={meta.forkedFrom} forkedAt={meta.forkedAt}
                                onShowPeriodOf={onShowPeriodOf} mark={at} onMark={setAt} events={events} byAgent={meta.startedBy === 'agent'}
                              />
-                           : loadError || <div className="empty">Loading conversation…</div>}
+                           : loading}
+                  </div>
+                ) : mode === 'instructions' ? (
+                  <div key="instructions" className="view-tab-pane-content">{/* keyed: not the conversation's pane, scrolled to its end */}
+                    {items ? (
+                      <InstructionsView
+                        items={items} turns={turns} dir={meta.project} mark={at} onMark={setAt}
+                        about={{ title: meta.customTitle || meta.aiTitle || meta.summary, prompt: openingPrompt ?? meta.firstUserPrompt, byAgent: meta.startedBy === 'agent' }}
+                        context={{ ...contextHolding(meta, turns, instructions, at), limit: contextWindow(meta.models), continuesFrom: meta.continuesFrom }}
+                      />
+                    ) : loading}
                   </div>
                 ) : mode === 'jsonl' ? (
                   (!items && loadError) || <JsonlView items={items} expandAll={expandAll} />
@@ -220,7 +230,7 @@ export default function Session({ meta, missing, date, granularity = 'day', onSh
               </div>
               <SessionSummary
                 key={viewKey} meta={meta} items={items} turns={turns} events={events} instructions={instructions} requestLog={requestLog} debugLog={debugLog}
-                agent={agent} at={at} onJump={jump} granularity={granularity}
+                agent={agent} at={at} onJump={jump} breakdown={mode === 'conversation'} granularity={granularity}
               />
             </div>
           </div>

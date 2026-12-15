@@ -164,6 +164,15 @@ button.msg-summary:hover { color: var(--text); background: var(--bg-elev-2); bor
 /* Mark just the turn that errored, not the whole card. */
 .turn-error { border-left: 2px solid var(--danger); padding-left: 8px; margin-left: -10px; }
 
+/* The user's words, here and in the Instructions tab */
+.you-box, .turn-user .turn-blocks > .block-text {
+  padding: 12px 16px;
+  background: var(--bg-you);
+  border: 1px solid var(--you-border);
+  border-radius: 6px;
+  color: var(--you-text);
+}
+
 .turn-user {
   & .turn-blocks { align-items: flex-start; }
   & .turn-blocks > .aux { align-self: stretch; }
@@ -171,11 +180,6 @@ button.msg-summary:hover { color: var(--text); background: var(--bg-elev-2); bor
 
   /* Only the message itself — a skill body folded into a command turn reads plainly */
   & .turn-blocks > .block-text {
-    background: var(--bg-you);
-    border: 1px solid var(--you-border);
-    color: var(--you-text);
-    border-radius: 6px;
-    padding: 12px 16px;
     align-self: stretch;
     text-align: left;
     margin: 0 -16px 0 0; /* past the header's edge like Claude's card */

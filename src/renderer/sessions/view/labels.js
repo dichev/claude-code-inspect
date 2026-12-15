@@ -14,9 +14,11 @@ export const humanize = type => type.replace(/[_-]/g, ' ').replace(/^./, c => c.
 export const clip = (s, n = 100) => { s = String(s).replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s }
 const basename = p => p ? String(p).split(/[\\/]/).pop() : ''
 
+export const isPath = name => /^(?:[a-z]:)?[\\/]|^~[\\/]/i.test(name) // an absolute one
+
 // A name that's an absolute path, as its row shows it: without its closing "(…)", relative to `dir` where inside it. Null for any other name
 export function pathLabel(name, dir) {
-  if (!/^(?:[a-z]:)?[\\/]|^~[\\/]/i.test(name)) return null
+  if (!isPath(name)) return null
   const path   = name.replace(/ \([^()]*\)$/, '')
   const inside = dir && path.length > dir.length && path.slice(0, dir.length).toLowerCase() === dir.toLowerCase() && /[\\/]/.test(path[dir.length])
   return inside ? path.slice(dir.length + 1) : path
@@ -53,7 +55,7 @@ export function advisorTitle({ type, run }) {
 }
 
 // CLI command output carries ANSI SGR/cursor codes (bold model names, the 256-color context-usage bar) — strip them for plain-text display.
-const stripAnsi = s => s.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '')
+export const stripAnsi = s =>s.replace(/\x1b\[[0-9;]*[a-zA-Z]/g, '')
 
 export function parseCommand(text) {
   if (typeof text !== 'string') return null
@@ -86,6 +88,9 @@ export function persistedOutput(text) {
 
 // A side request's Proxy block, as told apart from the conversation
 export const SIDE_NOTE = 'separate request, not in context'
+
+// Why a context no longer holds what was sent: `compacted` where a compaction since summarized it
+export const droppedNote = compacted => compacted ? 'dropped by a compaction' : 'no longer in context'
 
 // Why a tool listed again is tinted apart
 const CHANGED_TOOL_TIP = 'Sent again with a changed description or schema\nTools come first in a request, so the cache is written again from there: a cache miss'

@@ -1,0 +1,311 @@
+.instructions-view {
+  width: 100%;
+  max-width: calc(var(--conversation-width) * var(--font-scale, 1));
+  margin: 0 auto;
+  font-family: var(--font-read);
+  font-feature-settings: normal; /* the root's are Inter's stylistic sets */
+  font-size: calc(13.5px * var(--font-scale, 1));
+  line-height: 1.6;
+
+  /* A document's type, not the transcript's: everything runs in the page's font, at full length */
+  & .block-text, & .block-command { font: inherit; }
+  & .markdown { max-height: none; }
+  & .markdown pre { font-size: calc(11px * var(--font-scale, 1)); } /* as the Conversation's */
+}
+
+/* A column always, so its margins add up alike whether or not a tree's tab makes it fill the pane */
+.instructions-top {
+  display: flex;
+  flex-direction: column;
+  margin-bottom: 30px;
+
+  /* The context breakdown's colors where it has the kind (styles.css), the rest told apart on the dark ground by color-blind eyes
+     too, each from the next in a bar; the later kinds' colors are picked to sit no closer to any other than memory and skills do */
+  & .tint-prompt { --kind: var(--kind-prompt); }
+  & .tint-tools { --kind: var(--kind-system-tools); }
+  & .tint-memory { --kind: var(--kind-memory); }
+  & .tint-mcp { --kind: var(--kind-mcp); }
+  & .tint-skills { --kind: var(--kind-skills); }
+  & .tint-agents { --kind: #d55181; }
+  & .tint-compact { --kind: #82509e; }
+  & .tint-loaded { --kind: #50762d; }
+  & .tint-hooks { --kind: #346ba6; }
+  & .tint-messages { --kind: #6fad2b; }
+  & .tint-prompts { --kind: var(--you-text); } /* the user's, as the prompts' boxes */
+  & .tint-others { --kind: var(--kind-messages); } /* the breakdown's Messages, as your prompts are, theirs in the user's blue */
+  & .tint-later { --kind: var(--kind-messages); } /* the later instructions whole, under everything else */
+  & .tint-initial { --kind: #8b929e; } /* the initial instructions whole, under what came later */
+  /* The conversation's, muted under the instructions' */
+  & .tint-replies { --kind: #a8b0bd; }
+  & .tint-thinking { --kind: #7d6b99; }
+  & .tint-calls { --kind: #a07a5a; }
+  & .tint-notices { --kind: #a89a5e; }
+  & .tint-conversation { --kind: #6b7280; }
+}
+
+.instructions-bar-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  margin: 2px 0 10px; /* 6px under the header's 4px */
+}
+
+/* What the bar cuts past its scale, beside its square end, or over that end on a ground of its own where the pane leaves no room */
+.instructions-bar-more {
+  position: absolute;
+  position-anchor: --instructions-bar;
+  top: anchor(center);
+  left: calc(anchor(right) + 4px);
+  translate: 0 -50%;
+  position-try-fallbacks: --instructions-bar-over;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--bg);
+  font-family: var(--font-mono), monospace;
+  font-size: calc(10.5px * var(--font-scale, 1));
+  color: var(--text-soft);
+  white-space: nowrap;
+  cursor: default;
+}
+/* The hint's room is the pane's, past the column: what it overflows tries the fallback */
+.view-tab-pane-content:has(> .instructions-view) { position: relative; }
+@position-try --instructions-bar-over {
+  left: auto;
+  right: calc(anchor(right) + 4px);
+}
+
+.instructions-bar {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  height: 20px;
+  border-radius: 6px;
+  overflow: hidden;
+  anchor-name: --instructions-bar;
+
+  &.over { border-radius: 6px 0 0 6px; } /* square, as going on */
+
+  /* Shares apart by a clip, not a gap, so a share's width is its tokens alone: the initial context's kinds end where it does whole */
+  & > span { flex: none; min-width: 4px; clip-path: inset(0 2px 0 0); background: var(--kind); opacity: 0.7; cursor: pointer; transition: opacity 0.12s; }
+  & > .instructions-bar-rest { flex: 1; background: var(--border); opacity: 0.5; }
+  /* Dimmed but for the shown tab's share, and the one under the pointer */
+  & > span:is([aria-current], :hover) { opacity: 1; }
+  /* What another side's tabs tell hatched, apart from this side's own */
+  & > .elsewhere { background: repeating-linear-gradient(135deg, var(--kind) 0 3px, transparent 3px 6px); }
+}
+
+/* Tabs over the sections below, larger than their own tabs, a line apart, the shown one told by its brighter text alone */
+.instructions-sides {
+  display: flex;
+  align-items: baseline;
+  gap: 18px;
+  margin: 6px 0 10px;
+  font-family: var(--font-mono), monospace;
+  color: var(--text-faint);
+
+  & > button {
+    position: relative;
+    padding: 4px 10px;
+    background: none;
+    border: 0;
+    border-radius: 6px;
+    font-family: var(--font-read);
+    font-size: calc(14.5px * var(--font-scale, 1));
+    font-weight: 600;
+    color: var(--text-faint);
+    white-space: nowrap;
+    cursor: pointer;
+
+    &:first-child { margin-left: -10px; } /* its text at the content's edge, its hover past it */
+    &:hover { background: var(--bg-message); color: var(--text-soft); }
+    &[aria-selected="true"] { background: none; color: var(--text); cursor: default; }
+  }
+  & > button + button::before { content: ''; position: absolute; top: 6px; bottom: 6px; left: -9.5px; border-left: 1px solid var(--border); } /* midway in the gap */
+  /* The figures at the right, just over the bar they tell of, below the tabs' line */
+  & > span:last-child { position: relative; top: 9px; align-self: flex-end; margin-left: auto; font-size: calc(10.5px * var(--font-scale, 1)); line-height: 1; }
+}
+
+/* The tabs, each named with its share's color, on one line: their tokens are tipped on the bar, and where there's still no room
+   the names shrink to an ellipsis, the longest most, all but the shown tab's; narrower still, the line scrolls */
+.instructions-tabs {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  margin-bottom: 12px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  box-shadow: inset 0 -1px var(--border); /* not a border, which the scrolling would clip the underline over */
+  font-size: 0.9em;
+
+  & > button {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex: 1 1 0; /* equal shares capped at each name's width: what a short name leaves goes to the long ones, so only they're cut */
+    min-width: calc(25px + 2.5em); /* the padding, the dot and the name's first letters */
+    max-width: max-content;
+    padding: 3px 6px 5px;
+    background: none;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    border-radius: 4px 4px 0 0;
+    color: var(--text-soft);
+    font: inherit;
+    white-space: nowrap;
+    cursor: pointer;
+
+    &::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 2px; background: var(--kind); }
+    & > span { overflow: hidden; text-overflow: ellipsis; }
+    &:hover { color: var(--text); background: var(--bg-message); }
+    &[aria-selected="true"] { flex: none; color: var(--text); background: none; border-bottom-color: var(--kind); cursor: default; }
+  }
+  /* The shown tab's tokens, in the tree's type and inset, so they line up with its column */
+  & > .instruction-tokens {
+    flex: none;
+    align-self: center;
+    margin-left: auto;
+    padding: 0 6px 2px 12px;
+    font-family: var(--font-mono), monospace;
+    font-size: 0.88em;
+    color: var(--text-soft);
+  }
+}
+
+/* A page apart from the titles around it, as Claude's cards */
+.instructions-doc {
+  padding: 14px 18px 18px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-message);
+  overflow-wrap: anywhere;
+
+  & > section > pre { white-space: pre-wrap; font-family: var(--font-mono), monospace; font-size: calc(11px * var(--font-scale, 1)); }
+  & > section + section { margin-top: 18px; } /* what a prompt attached */
+  & .you-box .block-command { padding: 0; border: none; }
+}
+
+/* A tab's documents: the one shown as a page, the tree of them at its right */
+.instructions-docs {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(160px, 250px);
+  grid-template-rows: minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  gap: 14px;
+  align-items: start;
+
+  /* Each fits the height the tabs leave and scrolls on its own, so a pick in the tree moves the text, not the page */
+  & > * { max-height: 100%; overflow-y: auto; }
+  & > .instructions-doc { position: relative; } /* its items' offsetTop */
+
+  /* Too narrow for both side by side: the tree above, the document under it in what's left */
+  @container (width < 560px) {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    & > .instructions-tree { order: -1; max-height: 30cqh; }
+  }
+}
+
+/* What the session is about, atop the sides: the user's first prompt, scrolling past 6 lines, and its title at the right of its header */
+.instructions-about {
+  flex: none;
+  margin-bottom: 40px;
+
+  & .msg-header { flex-wrap: nowrap; }
+  & .instructions-title { flex: none; max-width: 70%; margin-left: auto; overflow: hidden; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; } /* in the time's type, as a row's */
+  & p { box-sizing: content-box; max-height: 6lh; margin: 0; overflow-y: auto; }
+}
+
+/* A tab of documents with a tree fills the pane, its documents taking what the tabs above them leave */
+.instructions-view:has(.instructions-docs) {
+  display: flex;
+  flex-direction: column;
+  height: 100cqh;
+
+  & .instructions-top { flex: 1; min-height: 0; margin-bottom: 0; }
+}
+
+/* A file's path, or a prompt's time, atop its text */
+.instructions-doc-head {
+  margin-bottom: 12px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+  font-family: var(--font-mono), monospace;
+  font-size: 0.82em;
+  color: var(--text-faint);
+
+  &:last-child { margin: 0; padding: 0; border: 0; } /* an attachment that only names a file */
+}
+
+.instructions-tree {
+  --pane: #000; /* the pane's ground (.view-conversation), under the documents' sticky titles */
+  font-size: 0.88em;
+
+  & button {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    width: 100%;
+    padding: 3px 6px;
+    background: none;
+    border: 0;
+    border-radius: 4px;
+    color: var(--text-soft);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    & > time { flex: none; font-family: var(--font-mono), monospace; font-size: 0.85em; font-weight: 400; color: var(--text-faint); }
+    &.dim:not([aria-current]) { opacity: 0.55; } /* what the context no longer holds, its note tipped */
+    &:hover { background: var(--bg-message); color: var(--text); }
+    /* The document shown, or the item last scrolled to (picked again, it scrolls back to it) */
+    &[aria-current] { background: var(--bg-message); color: var(--accent); }
+  }
+  /* A section's title over its documents, or a listing's over its items: never tinted, only what's under it is picked; it stays at the
+     top while that scrolls */
+  & .tree-section-head {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 3px 6px;
+    background: var(--pane);
+    color: var(--text);
+    font-weight: 600;
+
+    &:hover { background: var(--pane); color: var(--text); }
+  }
+  /* A break in the context between two documents */
+  & .tree-divider {
+    margin: 6px 6px 2px;
+    padding-top: 4px;
+    overflow: hidden;
+    border-top: 1px dashed var(--border);
+    color: var(--text-faint);
+    font-size: 0.85em;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  & .tree-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  & .instruction-tokens { flex: none; font-family: var(--font-mono), monospace; font-size: 0.9em; font-weight: 400; }
+
+  /* A listing's items, or a section's documents, under it on a guide line */
+  & :is(.tree-items, .tree-section-docs) {
+    margin: 2px 0 6px 6px;
+    border-left: 1px solid var(--border);
+  }
+  & .tree-items > button { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.4; }
+}
+
+/* A listing's item: its name over what it says */
+.instructions-item {
+  --item-picked: rgb(96 165 250 / 0.16); /* flashed when the tree scrolls to it */
+  margin-inline: -8px;
+  padding: 2px 8px;
+  border-radius: 4px;
+}
+.instructions-item + .instructions-item { margin-top: 12px; }
+.instructions-item-name { font-family: var(--font-mono), monospace; font-size: 0.92em; color: var(--accent); }
+

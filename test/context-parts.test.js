@@ -85,6 +85,40 @@ describe('contextParts', () => {
     expect(kinds([att('date')])).toMatchObject({ 'Deferred tool names': tokens('System: Monitor'), 'Session context': tokens('date text') })
   })
 
+  it('drops a reminder from before an earlier compaction too, once one is sent since', () => {
+    const compact = { role: 'compact', blocks: [{ summary: 'what came before' }] }
+    const date    = day => ({ role: 'system', blocks: [strip('Date', { content: day, hash: day })] })
+    const turns   = [{ role: 'system', blocks: [strip('System Prompt', { source: 'system' })] }, date('monday'), compact, date('tuesday'), compact]
+    expect(contextParts(turns, 100000).find(p => p.key === 'messages').children.find(c => c.name === 'Session context').tokens).toBe(tokens('tuesday'))
+  })
+
+  it('keeps the caveat a /clear is logged with', () => {
+    const text  = (role, ts, value) => ({ role, ts, blocks: [{ type: 'text', text: value }] })
+    const turns = [
+      { role: 'system', ts: 0, blocks: [strip('System Prompt', { source: 'system' })] }, text('user', 1, 'before it'),
+      text('system', 3, '<local-command-caveat>run directly</local-command-caveat>'), text('user', 2, '<command-name>/clear</command-name>'), text('user', 4, 'after it'),
+    ]
+    const kinds = contextParts(turns, 100000).find(p => p.key === 'messages').children.map(c => [c.name, c.tokens]).slice(0, -1)
+    expect(new Map(kinds)).toEqual(new Map([
+      ['User messages', tokens('<command-name>/clear</command-name>') + tokens('after it')],
+      ['System messages', tokens('<local-command-caveat>run directly</local-command-caveat>')],
+    ]))
+  })
+
+  it('drops the conversation a rewind went back over, not what the requests sent or what its own prompt leads with', () => {
+    const user  = (text, ts, rest) => ({ role: 'user', ts, blocks: [{ type: 'text', text }], ...rest })
+    const turns = [
+      { role: 'system', ts: 0, blocks: [strip('System Prompt', { source: 'system' })] },
+      user('first', 1), user('second', 2), { role: 'system', ts: 2, blocks: [strip('D:/project/CLAUDE.md', { name: 'CLAUDE.md' }), att('date')] },
+      { role: 'system', ts: 3, blocks: [att('skill_listing', { content: '- mine: my own', skillCount: 1 })] }, // sent again with the prompt
+      user('again', 3, { rewind: { since: 2 } }),
+    ]
+    const found = contextParts(turns, 100000)
+    expect(found.find(p => p.key === 'messages').children.map(c => [c.name, c.tokens]).slice(0, -1)).toEqual([['User messages', tokens('first') + tokens('again')]])
+    expect(found.find(p => p.key === 'memory').tokens).toBe(tokens('D:/project/CLAUDE.md text'))
+    expect(found.find(p => p.key === 'skills').tokens).toBe(tokens('mine: my own'))
+  })
+
   it('counts a deferred tool only while the ToolSearch result naming it is in the conversation', () => {
     const tools = { role: 'system', blocks: [strip('System Tools', { items: [{ name: 'Read', content: 'r' }, { name: 'Monitor', content: 'm', deferred: true }, { name: 'mcp__docs__find', content: 'f', deferred: true }] })] }
     const search = { role: 'assistant', blocks: [{ type: 'tool_use', name: 'ToolSearch', input: {}, result: { content: [{ type: 'tool_reference', tool_name: 'Monitor' }] } }] }
@@ -94,20 +128,21 @@ describe('contextParts', () => {
     expect(counted([tools, search, { role: 'compact', blocks: [{ summary: 'what came before' }] }])).toEqual(['Read'])
   })
 
-  it('splits Messages by kind from the turns since the last compaction, leaving what it could not size unsplit', () => {
+  it('splits Messages by kind from the turns since the last compaction, an image by its size, leaving what it could not size unsplit', () => {
     const system = { role: 'system', blocks: [strip('System Prompt', { source: 'system', content: 'prompt', hash: 'p' })] }
+    const image  = { type: 'image', source: { type: 'base64', data: btoa('\x89PNG\r\n\x1a\n\0\0\0\rIHDR\0\0\x02\xee\0\0\0\x64') } } // 750 × 100: 100 tokens
     const turns = [
       system,
       { role: 'user', blocks: [{ type: 'text', text: 'before the compaction' }] },
       { role: 'compact', blocks: [{ summary: 'what came before' }] },
       { role: 'user', blocks: [{ type: 'text', text: 'fix it' }] },
-      { role: 'assistant', blocks: [{ type: 'thinking', thinking: 'let me look' }, { type: 'tool_use', input: { path: 'a.js' }, result: { content: [{ type: 'text', text: 'code' }] } }] },
+      { role: 'assistant', blocks: [{ type: 'thinking', thinking: 'let me look' }, { type: 'tool_use', input: { path: 'a.js' }, result: { content: [{ type: 'text', text: 'code' }, image] } }] },
       { role: 'assistant', blocks: [{ type: 'text', text: 'done' }] },
     ]
     const messages = contextParts(turns, 100000).find(p => p.key === 'messages')
     const sized = {
       'Compact summary': tokens('what came before'), 'User messages': tokens('fix it'), Thinking: tokens('let me look'),
-      'Tool calls': tokens('{"path":"a.js"}'), 'Tool results': tokens('code'), 'Claude messages': tokens('done'),
+      'Tool calls': tokens('{"path":"a.js"}'), 'Tool results': tokens('code') + 100, 'Claude messages': tokens('done'),
     }
     expect(Object.fromEntries(messages.children.slice(0, -1).map(c => [c.name, c.tokens]))).toEqual(sized)
     expect(messages.children.at(-1)).toEqual({ name: 'API overhead & unsplit', tokens: messages.tokens - Object.values(sized).reduce((a, n) => a + n, 0) })
