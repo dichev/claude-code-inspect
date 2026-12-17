@@ -150,10 +150,11 @@ export class RequestParser {
     const count = (n, what) => n && plural(n, `deferred ${what} tool`)
     const label = [count(names.length - mcp, 'system'), count(mcp, 'MCP')].filter(Boolean).join(', ')
     const fence = list => '```\n' + list.join('\n') + '\n```'
-    // No descriptions to fold, so the names fold per source instead: the system ones, then each MCP server's
+    // No descriptions to fold, so the names fold per source instead: the system ones, then each MCP server's;
+    // system ones alone don't fold, the strip already says what they are
     const groups = Map.groupBy(names, n => isMcp(n) ? `${n.split('__')[1]} MCP` : 'System')
     const items = [...groups].map(([name, list]) => ({ name, memory_type: plural(list.length, 'tool'), content: fence(list) }))
-    return (this.deferredRoster = { ...toStrip(rec, 'message', 'Deferred Tools', label, fence(names)), items, count: names.length })
+    return (this.deferredRoster = { ...toStrip(rec, 'message', 'Deferred Tools', label, fence(names)), items: mcp ? items : undefined, count: names.length })
   }
 
   // The request's tool definitions, from a resolveRefs'd record, as a native and an MCP strip —
@@ -200,7 +201,8 @@ export class RequestParser {
   // message's system-reminder; an Agent SDK app can append the same section to the system prompt.
   memoryFiles(rec) {
     const req = rec.request
-    const reminders = injectedTexts(req).filter(t => t.includes('<system-reminder>'))
+    // each reminder on its own, as one text can hold several, each anchoring its files (CLAUDE.md, then the auto-memory)
+    const reminders = injectedTexts(req).flatMap(t => t.match(/<system-reminder>\r?\n[\s\S]*?<\/system-reminder>/g) ?? [])
     // hashed with its path, so an edited file is sent anew but two files alike in content stay apart
     const from = (source, list) => list.flatMap(t => splitClaudeMd(t).files).map(f => ({ source, ...f, hash: contentHash(`${f.file_path}\n${f.content}`) }))
     return [...from('system', texts(req?.system)), ...from('message', reminders)]

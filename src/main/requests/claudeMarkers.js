@@ -98,13 +98,13 @@ const MEMORY_FILES = { User: ['CLAUDE.md'], Project: ['CLAUDE.md', 'AGENTS.md'],
 // The section is the files listed after the anchor, each introduced by a "Contents of <path>
 // (<description>):" line. Claude Code has shipped it two ways — as a `# claudeMd` key inside the
 // context reminder, and (current) as a reminder of its own opening with the sentence — so either
-// one anchors the start. File bodies may contain their own "# " headings, so the section end is
+// one anchors the start, as does the sentence opening the auto-memory's own reminder on newer CLIs. File bodies may contain their own "# " headings, so the section end is
 // detected only by known-safe boundaries: the next lowerCamelCase reminder key (# userEmail,
 // # gitStatus, …), the reminder's closing IMPORTANT note, or </system-reminder>.
 const HEAD = /^Contents of (.+?) \(([^)]*)\):\r?\n/gm
 
 export function splitClaudeMd(text) {
-  const marker = text.match(/\n# claudeMd\r?\n|Codebase and user instructions are shown below\./)
+  const marker = text.match(/\n# claudeMd\r?\n|Codebase and user instructions are shown below\.|Auto-memory is shown below\./)
   if (!marker) return splitLateFiles(text)
   const start = marker.index + marker[0].length
   const ends = [/\n# [a-z][a-zA-Z0-9]*\r?\n/, /\n\s*IMPORTANT: this context/, /<\/system-reminder>/]

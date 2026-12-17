@@ -262,6 +262,7 @@ describe('RequestParser.strips', () => {
     const wrap = t => `<system-reminder>\n${t}\n</system-reminder>`
     const text = [
       wrap('Codebase and user instructions are shown below. Be sure to adhere to these instructions.\n\nContents of D:\\proj\\CLAUDE.md (project instructions, checked into the codebase):\n\nBody.'),
+      wrap("Auto-memory is shown below.\n\nContents of C:\\m\\MEMORY.md (user's auto-memory, persists across conversations):\n\n- a note"),
       wrap("As you answer the user's questions, you can use the following context:\n# gitStatus\nclean"),
       wrap('The following deferred tools are now available via ToolSearch, before calling them:\nWebFetch'),
       wrap('Attribution for git commits and pull requests you create from here on:\n- none'),
@@ -279,12 +280,14 @@ describe('RequestParser.strips', () => {
     expect(files.map(f => [f.file_path, f.memory_type])).toEqual([
       ['Deferred Tools', '1 deferred system tool'],
       ['D:\\proj\\CLAUDE.md', 'Project'], // the wrapper reminder is nothing but its files — no strip of its own
+      ['C:\\m\\MEMORY.md', 'Auto'], // and so is the auto-memory's
       ['Session Context', 'system-reminder'],
       ['Attribution', 'system-reminder'],
       ['The user opened the file D:\\proj\\…', 'system-reminder'], // unlisted opening line, shortened
       ['Notification', 'system-reminder'],
     ])
-    expect(files[2].content).toBe("As you answer the user's questions, you can use the following context:\n# gitStatus\nclean")
+    expect(files[3].content).toBe("As you answer the user's questions, you can use the following context:\n# gitStatus\nclean")
+    expect(files.find(f => f.file_path === 'Deferred Tools').items).toBeUndefined() // system tools alone don't fold under a "System" of their own
     expect(files.slice(0, -1).every(f => f.timestamp === '2026-07-14T10:00:00.000Z')).toBe(true) // a repeated reminder dedups by content
   })
 
