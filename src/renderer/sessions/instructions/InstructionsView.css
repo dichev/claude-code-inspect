@@ -200,7 +200,6 @@
 .instructions-about {
   & .msg-header { flex-wrap: nowrap; }
   & .instructions-title { flex: none; max-width: 70%; margin-left: auto; overflow: hidden; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; } /* in the time's type, as a row's */
-  & p { margin: 0; }
 }
 
 /* The app's 5px thumb, held off the box's edge and rounded corners */

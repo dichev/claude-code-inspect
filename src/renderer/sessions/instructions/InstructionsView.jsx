@@ -88,7 +88,7 @@ function About({ title, prompt, byAgent }) {
         {prompt && <><Icon className="msg-icon" /><span className="msg-author">{author}</span></>}
         {title && <span className="instructions-title msg-time" data-tooltip-content={title} data-tip-if-truncated>{title}</span>}
       </div>
-      {prompt && <p className="block-text you-box">{prompt.trim()}</p>}
+      {prompt && <Markdown className="block-text you-box" text={prompt.trim()} autoFence />}
     </header>
   )
 }
@@ -169,7 +169,7 @@ function Documents({ sections, dir, at, onMark }) {
   const pick   = (d, item = null) => {
     setPicked({ key: d.key, index: d.index, item })
     onMark?.(d.at)
-    if (item != null) requestAnimationFrame(() => scrollToItem(docRef.current, item))
+    if (item != null) requestAnimationFrame(() => scrollToItem(docRef.current, item, d === doc))
   }
   const row    = d => (
     <div key={d.key}>
@@ -205,13 +205,12 @@ function Documents({ sections, dir, at, onMark }) {
   )
 }
 
-// Scrolls the document `el` to a listing's item and flashes it
-function scrollToItem(el, name) {
+// Scrolls the document `el` to a listing's item, flashing it only where `flash`: a document just opened needs no pointer to it
+function scrollToItem(el, name, flash) {
   const item = el?.querySelector(`[data-item="${CSS.escape(name)}"]`)
   if (!item) return
   el.scrollTop = item.offsetTop - 14 // the padding the document's first line has above it
-  const flash = getComputedStyle(item).getPropertyValue('--item-picked')
-  item.animate([{ backgroundColor: flash }, { backgroundColor: 'transparent' }], { duration: 700, easing: 'ease-out' })
+  if (flash) item.animate([{ backgroundColor: getComputedStyle(item).getPropertyValue('--item-picked') }, { backgroundColor: 'transparent' }], { duration: 700, easing: 'ease-out' })
 }
 
 // A document's name in the tree, a path in short, a `file` inside `dir` by its path there even where named bare (AGENTS.md): tipped with

@@ -33,6 +33,7 @@ export class MainWindow {
     })
 
     state.manage(this.win)
+    if (state.isMaximized == null) this.win.maximize() // no saved state yet (first launch): it opens maximized, after that as left
     this.win.on('page-title-updated', e => e.preventDefault())
     lockNavigation(this.win.webContents)
 
