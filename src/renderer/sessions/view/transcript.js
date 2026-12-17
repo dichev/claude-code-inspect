@@ -1,4 +1,5 @@
 import { blockView, groupTitle, humanize, isCounted, parseCommand } from './labels.js'
+import { connectorNames, labelItems, serverKey, toolLabel } from './connectors.js'
 import { USER_ATTACHMENTS } from '../../../shared/attachments.js'
 import { countTokens } from '../../../shared/tokenizer/claudeTokenizer.js'
 import { contextSize, advisorIterations } from '../../../shared/usage.js'
@@ -102,6 +103,10 @@ const noteTurn = (it, note, uuid) => metaTurn(it, 'system', [{ type: 'system', f
 // summarizing calls, for the divider each precedes; `mcp` the MCP servers each turn's request had.
 export function flatten(items, { loop = [], side = [], compacts = [], mcp = [] } = {}) {
   const summarizing = [...compacts]
+  const connectors = connectorNames(items, [...loop, ...side])
+  const instruction = it => ({ type: 'instruction', it: labelItems(connectors, it) })
+  // a server named by its id where the instructions naming its connector reached only the requests
+  const named = turn => ({ ...turn, servers: turn.servers.map(s => s.name === s.key && connectors.has(s.key) ? { ...s, name: connectors.get(s.key) } : s) })
   const turns = []
   const results = {}
   const resultTs = {}
@@ -271,7 +276,7 @@ export function flatten(items, { loop = [], side = [], compacts = [], mcp = [] }
   for (const t of turns) {
     t.blocks = t.blocks
       .map(b => b.type !== 'tool_use' ? b : answered(b) ? { type: 'structured_output', data: b.input }
-        : { ...b, result: withCompanion(results[b.id], companions[b.id]), duration: elapsed(t.ts, resultTs[b.id]) })
+        : { ...b, label: toolLabel(connectors, b.name), result: withCompanion(results[b.id], companions[b.id]), duration: elapsed(t.ts, resultTs[b.id]) })
       .filter(b => !(b.type === 'tool_result' && calls.has(b.tool_use_id)))
   }
   const out = turns.filter(t => t.blocks.length > 0)
@@ -296,7 +301,7 @@ export function flatten(items, { loop = [], side = [], compacts = [], mcp = [] }
   }
   // Each side request's first-seen instructions form a Proxy turn, slotted backdated 500ms above what it answered
   for (const [ts, list] of Object.entries(Object.groupBy(side, it => it.timestamp))) {
-    const blocks = list.map(it => ({ type: 'instruction', it }))
+    const blocks = list.map(instruction)
     slot({ ...metaTurn({ timestamp: ts }, 'instruction', blocks, `instructions-${ts}`), ts: Date.parse(ts) - 500 })
   }
   // What a prompt's request sent (or offered) shows above the prompt; a mid-turn request's, below the tool work it followed
@@ -306,12 +311,12 @@ export function flatten(items, { loop = [], side = [], compacts = [], mcp = [] }
   }
   // The MCP servers a request had lead what it sent: they connected as its process started
   for (const turn of mcp) {
-    abovePrompt(metaTurn({ timestamp: turn.startedAt }, 'system', [{ type: 'mcp', turn }], `mcp-${turn.startedAt}`))
+    abovePrompt(metaTurn({ timestamp: turn.startedAt }, 'system', [{ type: 'mcp', turn: named(turn) }], `mcp-${turn.startedAt}`))
   }
   // What the loop's requests first sent is System's to Claude, in request order (system → tools → messages).
   // A prompt's own request sent it ahead of the prompt (memory files lead its message), so it shows above it.
   for (const [ts, list] of Object.entries(Object.groupBy(loop, it => it.timestamp))) {
-    abovePrompt(metaTurn({ timestamp: ts }, 'system', list.map(it => ({ type: 'instruction', it })), `prompt-${ts}`))
+    abovePrompt(metaTurn({ timestamp: ts }, 'system', list.map(instruction), `prompt-${ts}`))
   }
   return out
 }
@@ -420,18 +425,18 @@ export function systemGroups(turns) {
 }
 
 // The servers of a row's MCP blocks, each once, as the last block has it: a later block updates an earlier one's
-export const latestServers = turns => [...new Map(turns.flatMap(t => t.servers).map(s => [s.name, s])).values()]
+export const latestServers = turns => [...new Map(turns.flatMap(t => t.servers).map(s => [serverKey(s), s])).values()]
 
-// An MCP group's parts: its servers' turns, each server's instructions by name, and the rest — a listing
+// An MCP group's parts: its servers' turns, each server's instructions by its serverKey, and the rest — a listing
 // naming a server the group doesn't have stays a row of its own, whole, since it can't sit under its server.
 export function mcpGroupParts(blocks) {
   const turns    = blocks.filter(b => b.type === 'mcp').map(b => b.turn)
-  const names    = new Set(turns.flatMap(t => t.servers.map(s => s.name)))
+  const keys     = new Set(turns.flatMap(t => t.servers.map(serverKey)))
   const listings = blocks.filter(b => b.type !== 'mcp').map(block => ({ block, sections: block.it?.items ?? blockView(block).items ?? [] }))
-  const nests    = ({ sections }) => sections.length > 0 && sections.every(s => names.has(s.name))
+  const nests    = ({ sections }) => sections.length > 0 && sections.every(s => keys.has(serverKey(s)))
   return {
     turns,
-    instructions: new Map(listings.filter(nests).flatMap(l => l.sections.map(s => [s.name, s.content]))),
+    instructions: new Map(listings.filter(nests).flatMap(l => l.sections.map(s => [serverKey(s), s.content]))),
     rest: listings.filter(l => !nests(l)).map(l => l.block),
   }
 }

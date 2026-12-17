@@ -513,6 +513,15 @@ describe('mcpGroupParts', () => {
     expect(rest).toEqual([listing])
   })
 
+  it('matches servers and instructions by the id their tools spell, not by a connector\'s name two can share', () => {
+    const id = '1a59c906-04da-521d-bda7-7f71b9f9e01c'
+    const two = { type: 'mcp', turn: { servers: [{ key: id, name: 'Gmail' }, { key: 'Gmail', name: 'Gmail' }] } }
+    const strip = { type: 'instruction', it: { file_path: 'MCP Instructions', items: [{ name: 'Gmail', server: id, content: 'work' }, { name: 'Gmail', server: 'Gmail', content: 'home' }] } }
+    const { turns, instructions } = mcpGroupParts([two, strip])
+    expect([instructions.get(id), instructions.get('Gmail')]).toEqual(['work', 'home'])
+    expect(latestServers(turns)).toHaveLength(2)
+  })
+
   it('keeps a listing with no sections, as a removal is', () => {
     const removal = { type: 'attachment', attachment: { type: 'mcp_instructions_delta', removedNames: ['docs'] } }
     expect(mcpGroupParts([servers, removal]).rest).toEqual([removal])

@@ -17,12 +17,19 @@ export const listedEntries = text => {
   return { intro: intro.trim(), items, outro: end === -1 ? '' : last.slice(end).trim() }
 }
 
-// `## <server>` sections (MCP server instructions)
+// How Claude Code spells a server in its tools' names (mcp__<server>__<tool>)
+export const toolPrefix = name => name.replace(/[^\w-]/g, '_')
+
+// Claude Desktop names a claude.ai connector by its id, and gives its own name only atop its instructions
+const CONNECTOR = /^This connector is named "([^"\n]+)"/
+
+// `## <server>` sections (MCP server instructions), each named by its connector's name where it gives one; `server`: the heading
 export const mcpSections = text => {
   const [intro, ...sections] = text.split(/^## /m)
   const items = sections.map(section => {
-    const [name, ...rest] = section.split('\n')
-    return { name: name.trim(), content: rest.join('\n').trim() }
+    const [heading, ...rest] = section.split('\n')
+    const content = rest.join('\n').trim()
+    return { name: CONNECTOR.exec(content)?.[1] ?? heading.trim(), server: heading.trim(), content }
   })
   return { intro: intro.trim(), items, outro: '' }
 }

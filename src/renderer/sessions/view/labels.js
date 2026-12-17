@@ -111,8 +111,9 @@ export const EXPERIMENT_TIP = 'Anthropic ran this session in an experiment\nTo s
 // Instruction strip title: `name (memory_type)` — the request's model is named only when it
 // differs from the conversation's own (currentModel), i.e. for side-channel requests like title gen.
 export function instructionTitle(it, model) {
+  const name  = it.label ?? it.name ?? it.file_path
   const parts = [it.memory_type, it.model && it.model !== model && it.model].filter(Boolean).join(', ')
-  return parts ? `${it.name ?? it.file_path} (${parts})` : (it.name ?? it.file_path)
+  return parts ? `${name} (${parts})` : name
 }
 
 // "Conversation compacted (manual · 188.4k context tokens before · summarizing cost not logged)" for a `compact` block

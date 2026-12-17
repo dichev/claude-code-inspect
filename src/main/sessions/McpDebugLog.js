@@ -1,7 +1,8 @@
 import fsp from 'node:fs/promises'
 import { join } from 'node:path'
 import { CLAUDE_DEBUG_DIR } from '../paths.js'
-import { serverRow, toolPrefix } from './McpTools.js'
+import { toolPrefix } from '../../shared/listings.js'
+import { serverRow } from './McpTools.js'
 
 const LINE      = /^(\S+) \[\w+\] (.*)$/
 const SERVER    = /^MCP server "([^"]+)":? ([\s\S]*)$/
@@ -50,14 +51,15 @@ function fillProcess(turns, logged) {
   const rows = turns.flatMap(t => t.servers)
   for (const t of turns) t.debug = true
   for (const log of logged) {
-    const own = rows.filter(s => toolPrefix(s.name) === toolPrefix(log.name))
+    const own = rows.filter(s => s.key === log.key)
     // a server the requests never listed (still connecting, or failed on a CLI that doesn't announce it)
     if (!own.length) {
       if (!turns[0].change) turns[0].servers.push(log)
       continue
     }
     for (const row of own) {
-      Object.assign(row, { name: log.name, transport: log.transport, version: log.version, cached: log.cached })
+      // the log's name, unless the transcript gave one: a connector's own name (McpTools) beats its id
+      Object.assign(row, { name: row.name === row.key ? log.name : row.name, transport: log.transport, version: log.version, cached: log.cached })
       if (row.status === log.status) Object.assign(row, { ms: log.ms, readyWithin: null, error: row.error ?? log.error, stderr: log.stderr })
     }
     // the server's own times for the calls the transcript logged, and the calls only the log has (Claude Code's own)
@@ -97,7 +99,7 @@ export function parseMcpLog(text) {
     if (msg.startsWith('Starting connection')) {
       // Without the process line (another CLI version), a process shows as a server starting again
       if (!processes.length || processes.at(-1).servers.some(s => s.name === name)) open(timestamp)
-      const conn = serverRow({ name, transport: transports.get(name) ?? null, status: 'connecting' })
+      const conn = serverRow({ key: toolPrefix(name), name, transport: transports.get(name) ?? null, status: 'connecting' })
       transports.delete(name)
       processes.at(-1).servers.push(conn)
       latest.set(name, conn)

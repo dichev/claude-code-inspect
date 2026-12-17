@@ -14,8 +14,8 @@ describe('parseMcpLog', () => {
   it('splits the log into a turn per process with each server\'s transport, outcome, time and tool calls', () => {
     expect(turns.map(t => [t.startedAt, t.servers.length])).toEqual([['2026-11-04T21:33:11.410Z', 2], ['2026-11-05T09:00:00.000Z', 6], ['2026-11-05T10:00:00.010Z', 0]])
     expect(turns[0].servers).toEqual([
-      serverRow({ name: 'gateway_echo', transport: 'http', status: 'connected', ms: 139, tools: [{ name: 'whoami', ms: 9, error: null }, { name: 'slow', ms: null, error: null }] }),
-      serverRow({ name: 'stdio_echo', transport: 'stdio', status: 'connected', ms: 164 }),
+      serverRow({ key: 'gateway_echo', name: 'gateway_echo', transport: 'http', status: 'connected', ms: 139, tools: [{ name: 'whoami', ms: 9, error: null }, { name: 'slow', ms: null, error: null }] }),
+      serverRow({ key: 'stdio_echo', name: 'stdio_echo', transport: 'stdio', status: 'connected', ms: 164 }),
     ])
     expect(turns[1].servers.map(s => [s.name, s.transport, s.status, s.ms])).toEqual([
       ['gateway_echo', 'http', 'connected', 9],
@@ -59,7 +59,7 @@ describe('parseMcpLog', () => {
       '2026-11-04T21:33:11.002Z [WARN] MCP server "x": something new',
       '2026-11-04T21:33:11.003Z [DEBUG] MCP server "x": Successfully connected (transport: stdio) in 12ms',
     ].join('\r\n')
-    expect(parseMcpLog(log)).toEqual([{ startedAt: '2026-11-04T21:33:11.001Z', servers: [serverRow({ name: 'x', transport: 'stdio', status: 'connected', ms: 12 })] }])
+    expect(parseMcpLog(log)).toEqual([{ startedAt: '2026-11-04T21:33:11.001Z', servers: [serverRow({ key: 'x', name: 'x', transport: 'stdio', status: 'connected', ms: 12 })] }])
   })
 })
 

@@ -2,6 +2,7 @@ import { contentText } from '../view/transcript.js'
 import { blockView, clip, droppedNote, stripAnsi, toolSummary } from '../view/labels.js'
 import { contextHeld, holds, identity } from '../context/contextHeld.js'
 import { blockParts } from '../context/blockParts.js'
+import { labelText } from '../view/connectors.js'
 import { fenced } from '../../utils/textBlock.js'
 import { instructionKind } from './instructions.js'
 
@@ -20,7 +21,7 @@ const partsOf = (t, b) => instructionKind(b, t.role) ? [] : blockParts(t, b)
 // How a conversation block reads as a document, { label, text, view }: a tool call with its result, a notice without its tags
 function shown(t, b) {
   if (b.type === 'structured_output') return { label: 'Structured output', text: JSON.stringify(b.data, null, 2) }
-  if (b.type === 'tool_use') return toolDoc(toolSummary(b.name, b.input), JSON.stringify(b.input, null, 2), b.result?.content)
+  if (b.type === 'tool_use') return toolDoc(toolSummary(labelText(b), b.input), JSON.stringify(b.input, null, 2), b.result?.content)
   if (b.type === 'tool_result') return toolDoc('Tool result', '', b.content)
   if (b.type === 'image') return { label: 'Image', text: '' }
   if (b.type === 'attachment') {

@@ -26,7 +26,7 @@ describe('McpTools', () => {
       ['2026-11-04T10:02:00.100Z', true, ['claude.ai Docs removed']],
       ['2026-11-04T10:30:00.000Z', false, ['playwright connected', 'pycharm connected']],
     ])
-    expect(turns[0].servers[1]).toEqual({ name: 'pycharm', transport: null, version: null, cached: false, status: 'connected', ms: null, readyWithin: null, error: null, stderr: [], toolCount: 1, groups: [], tools: [] })
+    expect(turns[0].servers[1]).toEqual({ key: 'pycharm', name: 'pycharm', transport: null, version: null, cached: false, status: 'connected', ms: null, readyWithin: null, error: null, stderr: [], toolCount: 1, groups: [], tools: [] })
     const nextDay = { start: Date.parse('2026-11-05T00:00:00Z'), end: Date.parse('2026-11-05T23:59:59Z') }
     expect(tools.turns(nextDay).map(t => [t.startedAt, t.change, t.servers.map(s => s.name)])).toEqual([['2026-11-05T09:00:00.000Z', false, ['playwright', 'pycharm']]])
   })
@@ -75,6 +75,29 @@ describe('McpTools', () => {
       [['playwright', 2, [{ name: 'click', ms: null, error: null }]], ['pycharm', 2, [{ name: 'run', ms: 250, error: null }]]],
       [['ide', 1, [{ name: 'diff', ms: 10, error: 'no editor' }]]],
     ])
+  })
+
+  it('names a Claude Desktop connector, spelled by its id, by the name atop its instructions, and lists its calls under it', () => {
+    const id = '43eaa6ac-baee-4a3a-9fc9-2d8883fccd5f'
+    const tools = feed([
+      shape('s1', [`mcp__${id}__search`, 'mcp__ide__diff']),
+      { type: 'attachment', timestamp: '2026-11-04T10:00:00.000Z', attachment: { type: 'mcp_instructions_delta', addedNames: [id, 'ide'], addedBlocks: [`## ${id}\nThis connector is named "PubMed".`, '## ide\nUse it.'] } },
+      resumed('2026-11-04T10:00:00.100Z', 's1'),
+      use('2026-11-04T10:00:01.000Z', 't1', `mcp__${id}__search`),
+      result('2026-11-04T10:00:01.050Z', 't1', false, 'ok'),
+    ])
+    expect(tools.turns()[0].servers.map(s => [s.key, s.name, s.tools.map(t => t.name)])).toEqual([['ide', 'ide', []], [id, 'PubMed', ['search']]])
+  })
+
+  it('keeps a connector\'s name when a later status names it by its id, as a resumed process announces it', () => {
+    const id = '43eaa6ac-baee-4a3a-9fc9-2d8883fccd5f'
+    const tools = feed([
+      { type: 'attachment', timestamp: '2026-11-04T10:00:00.000Z', attachment: { type: 'mcp_instructions_delta', addedNames: [id], addedBlocks: [`## ${id}\nThis connector is named "PubMed".`] } },
+      status('2026-11-04T10:00:00.050Z', { pendingMcpServers: [id] }),
+      shape('s1', []),
+      resumed('2026-11-04T10:00:00.100Z', 's1'),
+    ])
+    expect(tools.turns()[0].servers.map(s => [s.key, s.name, s.status])).toEqual([[id, 'PubMed', 'pending']])
   })
 
   it('splits a server that mounts others by its tools\' name prefixes, but not one whose tools start with verbs', () => {

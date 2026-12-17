@@ -150,10 +150,10 @@ export class RequestParser {
     const count = (n, what) => n && plural(n, `deferred ${what} tool`)
     const label = [count(names.length - mcp, 'system'), count(mcp, 'MCP')].filter(Boolean).join(', ')
     const fence = list => '```\n' + list.join('\n') + '\n```'
-    // No descriptions to fold, so the names fold per source instead: the system ones, then each MCP server's;
+    // No descriptions to fold, so the names fold per source instead: the system ones, then each MCP server's (`serverKey`, as its tools spell it);
     // system ones alone don't fold, the strip already says what they are
-    const groups = Map.groupBy(names, n => isMcp(n) ? `${n.split('__')[1]} MCP` : 'System')
-    const items = [...groups].map(([name, list]) => ({ name, memory_type: plural(list.length, 'tool'), content: fence(list) }))
+    const groups = Map.groupBy(names, n => isMcp(n) ? n.split('__')[1] : null)
+    const items = [...groups].map(([serverKey, list]) => ({ name: serverKey ? `${serverKey} MCP` : 'System', serverKey, memory_type: plural(list.length, 'tool'), content: fence(list) }))
     return (this.deferredRoster = { ...toStrip(rec, 'message', 'Deferred Tools', label, fence(names)), items: mcp ? items : undefined, count: names.length })
   }
 

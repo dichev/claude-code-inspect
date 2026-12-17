@@ -20,6 +20,16 @@ describe('contextParts', () => {
     expect(found[0]).toMatchObject({ key: 'messages', tokens: 100000 - counted })
   })
 
+  it('names a Claude Desktop connector\'s tools and instructions by the name atop its instructions, not its id', () => {
+    const id = '43eaa6ac-baee-4a3a-9fc9-2d8883fccd5f'
+    const found = parts([
+      strip('System Tools', { items: [{ name: `mcp__${id}__search`, content: 's' }, { name: 'mcp__claude_ai_Docs__read', content: 'r' }] }),
+      att('mcp_instructions_delta', { addedNames: [id, 'claude.ai Docs'], addedBlocks: [`## ${id}\nThis connector is named "PubMed".`, '## claude.ai Docs\nRead docs.'] }),
+    ])
+    expect(found.find(p => p.key === 'mcpTools').children.map(c => c.name).sort()).toEqual(['PubMed', 'claude.ai Docs'])
+    expect(found.find(p => p.key === 'mcp').children.map(c => c.name).sort()).toEqual(['PubMed', 'claude.ai Docs'])
+  })
+
   it('counts what Claude Desktop has no category for as kinds of Messages: deferred tool names, the agent listing, injected reminders', () => {
     const found = parts([
       strip('System Tools', { items: [{ name: 'Read', content: 'r' }] }),

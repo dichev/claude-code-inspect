@@ -6,6 +6,7 @@ import { flatten, groupTurns, branchPoint, currentModel, contextWindow } from '.
 import { compactedTokens, contextParts, figuresAt } from './context/contextParts.js'
 import { sessionEvents } from './events/sessionEvents.js'
 import { toolSummary, advisorTitle, parseCommand, isClearTurn, instructionTitle, compactTitle, rewindTitle, attachmentView, hasText, safeJson, SIDE_NOTE } from './view/labels.js'
+import { labelText } from './view/connectors.js'
 import { fenced } from '../utils/textBlock.js'
 import { cacheAdvice, missLoss, missCount, notAdditive, CACHE_LABELS } from '../utils/cacheAdvice.js'
 
@@ -43,7 +44,7 @@ const outputStats = b => `${b.duration >= 1000 ? ` · ${fmtDuration(b.duration)}
 
 // A listing's entries by name and size, in place of its text cut off after the first few
 function renderItems({ intro, items, outro }, fence) {
-  const list = items.map(i => `- ${instructionTitle(i)}${size(i.content)}`).join('\n')
+  const list = items.map(i => `- ${instructionTitle({ ...i, label: labelText(i) })}${size(i.content)}`).join('\n')
   return [intro && fence(intro), list, outro && fence(outro)].filter(Boolean).join('\n')
 }
 
@@ -66,7 +67,7 @@ function renderBlock(b, model, cut) {
   }
   if (b.type === 'tool_use') {
     const tail = b.result ? `\n${b.result.is_error ? 'error' : 'result'}:\n${fence(resultText(b.result))}` : ''
-    const title = toolSummary(b.name, b.input)
+    const title = toolSummary(labelText(b), b.input)
     return `[${title}${outputStats(b)}]\n${fence(JSON.stringify(b.input, null, 2), 'json')}${tail}`
   }
   if (b.type === 'advisor_tool_result') return `_${advisorTitle(b)}_\n${fence(safeJson(b.content), 'json')}`

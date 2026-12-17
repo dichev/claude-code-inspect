@@ -1,11 +1,9 @@
 import { inRange } from '../requests/RequestFile.js'
 import { texts } from '../requests/RequestParser.js'
+import { mcpSections, toolPrefix } from '../../shared/listings.js'
 
 const server = name => /^mcp__(.+?)__/.exec(name)?.[1] ?? null
 const toolOf = (key, name) => name.slice(`mcp__${key}__`.length)
-
-// How Claude Code spells a server in its tools' names (mcp__<server>__<tool>)
-export const toolPrefix = name => name.replace(/[^\w-]/g, '_')
 
 const connected = s => s.status === 'connected'
 
@@ -26,12 +24,13 @@ const mounted = (key, names) => {
 // deferred ones (ToolSearch) announced so far, which a shape leaves out until they're loaded), and those that failed,
 // need a login or were still connecting, which the deferred-tools announcements list. Fed every transcript record.
 export class McpTools {
-  #shapes   = new Map() // shapeHash → the MCP tool names it sent
-  #deferred = new Set() // deferred MCP tool names
-  #status   = []        // { key, status, error } of the servers offering no tools, as last announced
-  #names    = new Map() // tool prefix → the server's own name, where one was given
-  #requests = []        // { ts, servers: [{ key, status, error, names? }], fresh }
-  #calls    = new Map() // tool_use id → { key, name, ts, ms, error }
+  #shapes     = new Map() // shapeHash → the MCP tool names it sent
+  #deferred   = new Set() // deferred MCP tool names
+  #status     = []        // { key, status, error } of the servers offering no tools, as last announced
+  #names      = new Map() // tool prefix → the server's own name, where one was given
+  #connectors = new Map() // tool prefix → a Claude Desktop connector's name atop its instructions, kept when a later status names it by id
+  #requests   = []        // { ts, servers: [{ key, status, error, names? }], fresh }
+  #calls      = new Map() // tool_use id → { key, name, ts, ms, error }
 
   feed(obj) {
     const att = obj.type === 'attachment' ? obj.attachment : null
@@ -49,6 +48,7 @@ export class McpTools {
       ]
     } else if (att?.type === 'mcp_instructions_delta') {
       for (const name of att.addedNames ?? []) this.#names.set(toolPrefix(name), name)
+      for (const { server, name } of mcpSections((att.addedBlocks ?? []).join('\n\n')).items) if (name !== server) this.#connectors.set(toolPrefix(server), name)
     } else if (obj.type === 'api-request') {
       const tools = Object.groupBy(new Set([...this.#shapes.get(obj.shapeHash) ?? [], ...this.#deferred]), server)
       const servers = [
@@ -56,7 +56,8 @@ export class McpTools {
         ...this.#status.filter(s => !tools[s.key]),
       ]
       // A request is logged as a diff on the process's previous one (`base`): one without is a new process (a resume, an SDK turn)
-      this.#requests.push({ ts: Date.parse(obj.timestamp), servers: servers.sort((a, b) => a.key.localeCompare(b.key)), fresh: !obj.base })
+      servers.sort((a, b) => this.#name(a.key).localeCompare(this.#name(b.key)))
+      this.#requests.push({ ts: Date.parse(obj.timestamp), servers, fresh: !obj.base })
     } else if (obj.type === 'assistant') {
       for (const c of content) {
         const key = c.type === 'tool_use' && server(c.name)
@@ -68,6 +69,10 @@ export class McpTools {
         if (call) Object.assign(call, { ms: Date.parse(obj.timestamp) - call.ts, error: c.is_error ? texts(c.content).join('\n') || 'failed' : null })
       }
     }
+  }
+
+  #name(key) {
+    return this.#connectors.get(key) ?? this.#names.get(key) ?? key
   }
 
   #named(name, status, error = null) {
@@ -101,7 +106,7 @@ export class McpTools {
         const readyWithin = connected(s) && pending.has(s.key) ? r.ts - pending.get(s.key) : null
         if (s.status === 'pending') pending.set(s.key, r.ts)
         else pending.delete(s.key)
-        return serverRow({ name: this.#names.get(s.key) ?? s.key, status: s.status, readyWithin, error: s.error,
+        return serverRow({ key: s.key, name: this.#name(s.key), status: s.status, readyWithin, error: s.error,
           toolCount: s.names?.length ?? null, groups: s.names ? mounted(s.key, s.names) : [] })
       }
       turns.push({ startedAt: new Date(r.ts).toISOString(), debug: false, change: last.length > 0,
@@ -110,7 +115,7 @@ export class McpTools {
     }
     for (const call of this.#calls.values()) {
       if (!inRange(new Date(call.ts).toISOString(), range)) continue
-      const owner = s => toolPrefix(s.name) === call.key && connected(s)
+      const owner = s => s.key === call.key && connected(s)
       turns.findLast(t => Date.parse(t.startedAt) <= call.ts && t.servers.some(owner))
         ?.servers.find(owner).tools.push({ name: call.name, ms: call.ms, error: call.error })
     }

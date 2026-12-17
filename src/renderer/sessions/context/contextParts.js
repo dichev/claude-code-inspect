@@ -1,4 +1,5 @@
 import { countTokens } from '../../../shared/tokenizer/claudeTokenizer.js'
+import { toolPrefix } from '../../../shared/listings.js'
 import { contextSize } from '../../../shared/usage.js'
 import { blockTokens, contextTokens, groupOf, groupTurns, rowIndex } from '../view/transcript.js'
 import { blockView, humanize } from '../view/labels.js'
@@ -34,13 +35,14 @@ const contextUnit = b => {
   return { b, key, name: kind ?? (it.name ? `${it.name}${it.memory_type ? ` (${it.memory_type})` : ''}` : it.file_path), items: it.items ?? [] }
 }
 
-// Where a listed item counts: an MCP tool under its server, a namespaced skill (plugin:skill) under its namespace
-function itemPlace(unit, name) {
+// Where a listed item counts: an MCP tool under its server (by the name its instructions give, see `servers`), a namespaced
+// skill (plugin:skill) under its namespace
+function itemPlace(unit, name, servers) {
   if (unit.key === 'messages') return ['messages', unit.name]
   if (unit.key === 'mcp') return ['mcp', name]
   if (unit.key === 'systemTools') {
     const server = mcpServer(name)
-    return server ? ['mcpTools', server] : ['systemTools', name]
+    return server ? ['mcpTools', servers.get(server) ?? server] : ['systemTools', name]
   }
   const from = plugin(name)
   return [unit.key, from ?? 'Built-in & user']
@@ -127,11 +129,12 @@ export function contextParts(turns, size) {
   const found = new Set(held.flatMap(h => h.b.result?.content ?? h.b.content ?? []).filter(c => c?.type === 'tool_reference').map(c => c.tool_name))
   // A tool defined anew replaces its earlier definition
   const defined = new Map(units.flatMap(u => u.key === 'systemTools' ? u.items.map(it => [it.name, it]) : []))
+  const servers = new Map(units.flatMap(u => u.key === 'mcp' ? u.items.map(it => [toolPrefix(it.server), it.name]) : []))
   for (const unit of units) {
     if (!unit.items.length) add([unit.key, unit.name], blockTokens(unit.b))
     const counted = unit.items.filter(it => (unit.key !== 'systemTools' || defined.get(it.name) === it) && (!it.deferred || found.has(it.name)))
     for (const it of counted) {
-      add(itemPlace(unit, it.name), countTokens(`${it.name}: ${it.content}`))
+      add(itemPlace(unit, it.name, servers), countTokens(`${it.name}: ${it.content}`))
     }
   }
   const listed = groups.get('messages')

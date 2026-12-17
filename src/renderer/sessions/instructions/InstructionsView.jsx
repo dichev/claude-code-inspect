@@ -4,11 +4,13 @@ import { Bot, Terminal } from 'lucide-react'
 import { heldTokens, instructionRows, instructionSides, listingOf, sectionsOf } from './instructionRows.js'
 import { conversationTabs, conversationTokens, encryptedThinking } from './conversation.js'
 import { Block, OldCliNotice } from '../view/ConversationView.jsx'
+import { McpName } from '../view/McpConnections.jsx'
 import ApproxTokens, { ApproxValue } from '../view/ApproxTokens.jsx'
 import { groupTurns, rowIndex } from '../view/transcript.js'
 import { contextHeld } from '../context/contextHeld.js'
 import { fitTo } from '../context/blockParts.js'
 import { isPath, pathLabel } from '../view/labels.js'
+import { mcpName } from '../view/connectors.js'
 import PathLabel from '../../ui/PathLabel.jsx'
 import Markdown from '../../ui/Markdown.jsx'
 import { fmtCompact } from '../../utils/formatting.js'
@@ -181,8 +183,8 @@ function Documents({ sections, dir, at, onMark }) {
       </button>
       {d.items && (
         <div className="tree-items">
-          {d.items.map(({ name }) => (
-            <button key={name} type="button" aria-current={(d === doc && name === picked?.item) || undefined} onClick={() => pick(d, name)}>{name}</button>
+          {d.items.map(item => (
+            <button key={item.name} type="button" aria-current={(d === doc && item.name === picked?.item) || undefined} onClick={() => pick(d, item.name)}>{item.label ?? item.name}</button>
           ))}
         </div>
       )}
@@ -256,7 +258,8 @@ function Body({ entry }) {
       {listing.intro && <Markdown text={listing.intro} />}
       {listing.items.map(item => (
         <div key={item.name} className="instructions-item" data-item={item.name}>
-          <div className="instructions-item-name">{item.name}</div>
+          <div className="instructions-item-name">{item.label ?? item.name}</div>
+          <McpName name={mcpName(item)} />
           <Markdown text={item.content} />
         </div>
       ))}

@@ -6,7 +6,8 @@ import { countTokens } from '../../../shared/tokenizer/claudeTokenizer.js'
 import { groupTurns, turnCategory, isReply, systemGroups, mcpGroupParts, latestServers, blockTokens, cycleDurations, tokenPoints, branchPoint, currentModel, rowIndex, unloggedRequestsVersion } from './transcript.js'
 import { toolSummary, advisorTitle, parseCommand, interruptLabel, isClearTurn, instructionTitle, stripTint, compactTitleParts, rewindTitle, persistedOutput, attachmentView, hasText, isCounted, safeJson, SIDE_NOTE } from './labels.js'
 import ApproxTokens, { ApproxValue } from './ApproxTokens.jsx'
-import McpConnections, { McpTitle } from './McpConnections.jsx'
+import McpConnections, { McpName, McpTitle } from './McpConnections.jsx'
+import { mcpName } from './connectors.js'
 import TimelineMark from './TokenTimeline.jsx'
 import { ExpandAllContext, useCollapsed } from './useCollapsed.js'
 import Divider from '../../ui/Divider.jsx'
@@ -351,7 +352,8 @@ export function Block({ block, speaker = null, ts = null }) {
   }
   if (block.type === 'tool_use') {
     return (
-      <Collapsible title={toolSummary(block.name, block.input)} defaultOpen={false} stats={<OutputStats block={block} time={ts} />}>
+      <Collapsible title={toolSummary(block.label ?? block.name, block.input)} defaultOpen={false} stats={<OutputStats block={block} time={ts} />}>
+        <McpName name={mcpName(block)} />
         <JsonBlock value={block.input} />
         {block.result && <Block block={block.result} />}
       </Collapsible>
@@ -499,7 +501,7 @@ function InstructionFile({ it, model, tokens, speaker = null, className = '' }) 
       </button>
       {open && (
         <div className="aux-body">
-          {it.name && it.name !== it.file_path && <div className="instruction-path">{it.file_path}</div>}
+          <McpName name={it.name && it.name !== it.file_path ? it.file_path : mcpName(it)} />
           {it.items
             ? <ItemFolds {...it} />
             : <Markdown className="block-text" text={it.content || ''} basePath={it.file_path} />}

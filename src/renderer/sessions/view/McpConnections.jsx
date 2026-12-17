@@ -2,6 +2,7 @@ import { Database } from 'lucide-react'
 import { fmtNum, plural } from '../../utils/formatting.js'
 import { countTokens } from '../../../shared/tokenizer/claudeTokenizer.js'
 import Markdown from '../../ui/Markdown.jsx'
+import { mcpName, serverKey } from './connectors.js'
 import ApproxTokens from './ApproxTokens.jsx'
 import { useCollapsed } from './useCollapsed.js'
 import './McpConnections.css'
@@ -15,6 +16,9 @@ const READY_TIP = 'Connect time: at most this long. It was still connecting at a
 const VERSION_TIP = 'The version this server reported when it connected'
 const CACHED_TIP = 'Connected from a cache: the server tagged its version +cached'
 const INSTRUCTIONS_TIP = "Approx. tokens of this server's instructions. Click the row to read them"
+
+// The mcp__ name behind a name we infer (see connectors), dimmed atop what it names
+export const McpName = ({ name }) => name ? <div className="instruction-path">{name}</div> : null
 
 const label = status => status.replace('-', ' ')
 
@@ -32,14 +36,16 @@ export function McpTitle({ servers }) {
 }
 
 // The MCP servers one turn had: from the transcript's requests, or connected per the session's debug log (McpDebugLog).
-// `instructions`: each server's own text, by its name
+// `instructions`: each server's own text, by its serverKey
 export default function McpConnections({ turn, instructions }) {
   return (
     <table className="mcp-servers">
       {/* fixed-width columns, so a block without a transport, time or tokens lines up with one with; the name takes the rest */}
       <colgroup><col /><col className="mcp-col-transport" /><col className="mcp-col-time" /><col className="mcp-col-status" /><col className="mcp-col-tokens" /></colgroup>
       <tbody>
-        {turn.servers.map(s => <Server key={s.name} s={s} debug={turn.debug} instructions={instructions?.get(s.name)} gutter={instructions?.size > 0} />)}
+        {turn.servers.map(s => (
+          <Server key={serverKey(s)} s={s} debug={turn.debug} instructions={instructions?.get(serverKey(s))} gutter={instructions?.size > 0} />
+        ))}
       </tbody>
     </table>
   )
@@ -67,7 +73,7 @@ function Server({ s, debug, instructions, gutter }) {
       {(s.error || s.stderr.length > 0) && (
         <tr><td colSpan={5}><pre className={`mcp-error ${s.status}`}>{[s.error, ...s.stderr].filter(Boolean).join('\n')}</pre></td></tr>
       )}
-      {open && instructions && <tr><td colSpan={5} className="mcp-tool"><div className="aux-body"><Markdown className="block-text" text={instructions} /></div></td></tr>}
+      {open && instructions && <tr><td colSpan={5} className="mcp-tool"><div className="aux-body"><McpName name={mcpName({ name: s.name, server: s.key })} /><Markdown className="block-text" text={instructions} /></div></td></tr>}
       {s.groups.map(g => (
         <tr key={g.name} className="mcp-dim">
           <td colSpan={5} className="mcp-tool">↳ {g.name} ({plural(g.toolCount, 'tool')})</td>
