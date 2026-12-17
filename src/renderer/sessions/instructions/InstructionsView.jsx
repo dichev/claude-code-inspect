@@ -19,7 +19,7 @@ import './InstructionsView.css'
 
 // The session's instructions (see instructions.js) and the context they're part of, as documents to read beside a tree of them, in three
 // sides picked atop it: the initial instructions, a bar of them by kind and each kind a tab; those loaded later (see instructionSides), a
-// bar of what the context holding the `mark` keeps of them and two tabs, the user's prompts and the other instructions; and
+// bar of what the context holding the `mark` keeps of them and a tab of the user's prompts and one of each other group; and
 // everything else in that `context` (see contextHolding), a bar of all that fills it and a tab of each kind of the conversation.
 // A `mark` past the start, while a start tab shows, switches to the first later tab. A document's path inside `dir` (the session's)
 // shows relative to it. The initial side opens on what the session is `about` in their place, no tab picked: its title and first prompt
@@ -47,7 +47,7 @@ export default function InstructionsView({ items, turns, dir, context, about, ma
   const point    = side.key !== 'initial' && (context.point.turns === turns ? end : contextHeld(context.point.turns)) // the initial side's bar is its own tabs
   const held     = point ? heldTokens(rows, point) : {}
   const initial  = { key: 'initial', name: SIDES.initial, tokens: held.initial }
-  const kept     = later.map(t => ({ key: t.key, name: t.name, tokens: held[t.key] })) // the later instructions the context holds
+  const kept     = later.map(t => ({ key: t.key, name: t.name, tint: t.tint, tokens: held[t.key] ?? 0 })) // the later instructions the context holds
   const parts    = side.key === 'initial' ? start : side.key === 'later' ? [initial, ...kept]
     : heldParts([initial, { key: 'later', name: SIDES.later, tokens: sum(kept) }], talk, conversationTokens(point), context.point.size)
   const sections = shown && shown !== UNSPLIT && sectionsOf(shown)
@@ -62,7 +62,7 @@ export default function InstructionsView({ items, turns, dir, context, about, ma
             <button key={s.key} type="button" role="tab" aria-selected={s === side} onClick={() => s !== side && setTab(opens(s.key))}>{SIDES[s.key]}</button>
           ))}
           {side.key === 'initial' ? <span><ApproxValue tokens={sum(parts)} /></span>
-            : side.key === 'later' ? <span>{format(shown.rows[0].ts, 'HH:mm')} – {format(shown.rows.at(-1).ts, 'HH:mm')} · <ApproxValue tokens={sum(kept)} /> in context{atMark}</span>
+            : side.key === 'later' ? <span><ApproxValue tokens={sum(kept)} /> in context{atMark}</span>
             : <span>context {context.rough && '~ '}{fmtCompact(context.point.size)} of {limit} tokens{atMark}</span>}
         </div>
         <ContextBar parts={parts} tabs={side.tabs} shown={shown?.key} onPick={key => setTab(opens(key))} />
@@ -132,7 +132,7 @@ function ContextBar({ parts, tabs, shown, onPick }) {
     <div className="instructions-bar-row">
       <div className={`instructions-bar${over > 0 ? ' over' : ''}`}>
         {shares.map(p => (
-          <span key={p.key} className={`tint-${p.key}${tabs.some(t => t.key === p.key) ? '' : ' elsewhere'}`} aria-current={p.key === shown || undefined} onClick={() => onPick(p.key)} style={{ width: `${p.tokens / BAR_SCALE * 100}%` }} data-tooltip-content={tip(p)} />
+          <span key={p.key} className={`tint-${p.tint ?? p.key}${tabs.some(t => t.key === p.key) ? '' : ' elsewhere'}`} aria-current={p.key === shown || undefined} onClick={() => onPick(p.key)} style={{ width: `${p.tokens / BAR_SCALE * 100}%` }} data-tooltip-content={tip(p)} />
         ))}
         <i className="instructions-bar-rest" />
       </div>
@@ -146,7 +146,7 @@ function ContextBar({ parts, tabs, shown, onPick }) {
 const Tabs = ({ tabs, about, shown, onPick }) => (
   <div className="instructions-tabs" role="tablist">
     {tabs.map(tab => (
-      <button key={tab.key} type="button" role="tab" aria-selected={tab === shown} className={`tint-${tab.key}`} onClick={() => onPick(tab.key)}>
+      <button key={tab.key} type="button" role="tab" aria-selected={tab === shown} className={`tint-${tab.tint ?? tab.key}`} onClick={() => onPick(tab.key)}>
         <span data-tooltip-content={tab.name} data-tip-if-truncated>{tab.name}</span>
       </button>
     ))}

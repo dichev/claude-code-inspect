@@ -5,7 +5,7 @@ import { blockSize } from '../context/blockParts.js'
 import { instructionKind } from './instructions.js'
 
 // The kinds' names
-const KINDS = {
+export const KINDS = {
   memory: 'Memory files', prompt: 'System prompt', tools: 'System tools', mcp: 'MCP servers', skills: 'Skills', agents: 'Agent types',
   compact: 'Compact summary', loaded: 'Skills loaded', hooks: 'Hooks', messages: 'System messages', prompts: 'Your prompts',
   attached: 'Your attachments',

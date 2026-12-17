@@ -2,9 +2,14 @@ import { groupTurns } from '../view/transcript.js'
 import { compactTitle, droppedNote, rewindTitle, SIDE_NOTE } from '../view/labels.js'
 import { contextHeld, holds } from '../context/contextHeld.js'
 import { instructionsOf } from './instructions.js'
-import { byKind, entryOf } from './instructionKinds.js'
+import { byKind, entryOf, KINDS } from './instructionKinds.js'
 
 const YOURS = new Set(['prompts', 'attached'])
+
+// The later side's group of a `kind`: the user's prompts with what they attached, any other kind its own, as on the initial side
+const laterGroup = kind => YOURS.has(kind) ? 'prompts' : kind
+// A later tab's key, apart from the initial side's tabs of the same kind
+const laterKey = group => group === 'prompts' ? group : `later-${group}`
 
 // The conversation's rows that hold instructions or change what the context holds, as [{ at, index, ts, divider, compact, rewind, kinds }]:
 // `at` the row's first turn, as the Summary jumps to it, `index` its place among `groups`, `divider` the break in the context it
@@ -37,10 +42,10 @@ function startCount(rows) {
 }
 
 // The session's instructions split where the first prompt comes (see startCount), as { start, later }: `start` what it began with by kind,
-// [{ key, name, entries, tokens }], `tokens` leaving out side requests, outside any context; `later` what came after as two tabs,
-// [{ key, name, rows }], the user's prompts with what they attached and the other instructions. An entry the context doesn't hold at
-// the end is `dim`, with a `note` telling why; a row opening with a break in the context (a compaction, a rewind) carries its
-// `divider`, in each tab
+// [{ key, name, entries, tokens }], `tokens` leaving out side requests, outside any context; `later` what came after as a tab per kind
+// (see laterGroup), [{ key, name, tint, rows }], the user's prompts first, the others where each kind first came. An entry the context
+// doesn't hold at the end is `dim`, with a `note` telling why; a row opening with a break in the context (a compaction, a rewind)
+// carries its `divider`, in each tab
 export function instructionSides(rows) {
   const cutAt   = rows.findLast(r => r.compact)?.index ?? -1
   const noteOf  = (e, later) => {
@@ -54,8 +59,12 @@ export function instructionSides(rows) {
   const start   = byKind(kindEntries(noted(kindsOf(ahead, false), false)))
     .map(k => ({ ...k, tokens: k.entries.filter(e => !e.side).reduce((n, e) => n + e.tokens, 0) }))
   const later   = noted([...kindsOf(ahead, true), ...rows.slice(split)], true) // the user's are later's
-  const tab     = (key, name, yours) => ({ key, name, rows: withContent(kindsOf(later, yours), r => r.compact) }) // a compaction shows in the tab without its row too
-  return { start, later: [tab('prompts', 'Your prompts', true), tab('others', 'Other instructions', false)].filter(t => t.rows.length) }
+  const groups  = new Set(['prompts', ...kindEntries(later).map(e => laterGroup(e.kind))])
+  const tab     = group => {
+    const rows = later.map(r => ({ ...r, kinds: r.kinds.filter(k => laterGroup(k.key) === group) }))
+    return { key: laterKey(group), name: KINDS[group], tint: group, rows: withContent(rows, r => r.compact) } // a compaction shows in each tab without its row too
+  }
+  return { start, later: [...groups].map(tab).filter(t => t.rows.length) }
 }
 
 const kindEntries = rows => rows.flatMap(r => r.kinds.flatMap(k => k.entries))
@@ -64,12 +73,13 @@ const kindEntries = rows => rows.flatMap(r => r.kinds.flatMap(k => k.entries))
 const kindsOf = (rows, yours) => rows.map(r => ({ ...r, kinds: r.kinds.filter(k => YOURS.has(k.key) === yours) }))
 
 // The tokens of `rows`' instructions that `held` has (the contextHeld of the context at a conversation row), by side and later tab
-// as instructionSides splits them: { initial, prompts, others }
+// as instructionSides splits them: { initial, [later tab's key] }
 export function heldTokens(rows, held) {
   const split = rows[startCount(rows)]?.index ?? Infinity
-  const sums  = { initial: 0, prompts: 0, others: 0 }
+  const sums  = { initial: 0 }
   for (const e of kindEntries(rows)) {
-    if (holds(held, e.id, e.block)) sums[YOURS.has(e.kind) ? 'prompts' : e.index < split ? 'initial' : 'others'] += e.tokens
+    const key = e.index < split && !YOURS.has(e.kind) ? 'initial' : laterKey(laterGroup(e.kind))
+    if (holds(held, e.id, e.block)) sums[key] = (sums[key] ?? 0) + e.tokens
   }
   return sums
 }

@@ -120,7 +120,20 @@ describe('instructionRows', () => {
     expect(start.map(k => k.key)).toEqual(['prompt', 'memory', 'skills']) // what the request sent leads what was logged with the prompt
     expect(start[0].tokens).toBe(countTokens('System Prompt text'))
     expect(start[0].entries.filter(e => e.side).map(e => e.note)).toEqual([expect.stringContaining('not in context')])
-    expect(later.map(t => [t.key, t.rows.map(r => r.kinds.map(k => k.key))])).toEqual([['prompts', [['prompts']]], ['others', [['messages']]]])
+    expect(later.map(t => [t.key, t.rows.map(r => r.kinds.map(k => k.key))])).toEqual([['prompts', [['prompts']]], ['later-messages', [['messages']]]])
+  })
+
+  it('groups the later instructions after the user\'s prompts, each kind where it first came, as on the initial side', () => {
+    const later = (type, time, rest) => ({ ...att(type, rest), uuid: type, timestamp: at(time) })
+    const { later: tabs } = instructionSides(instructionRows(flatten([
+      user('p1', 1), reply('a1', 2), later('task_reminder', 3), skills('s2', 4), later('agent_listing_delta', 5, { addedTypes: ['x'] }), user('p2', 6),
+    ])))
+    expect(tabs.map(t => [t.key, t.name, t.tint, t.rows.flatMap(r => r.kinds.map(k => k.key))])).toEqual([
+      ['prompts', 'Your prompts', 'prompts', ['prompts', 'prompts']],
+      ['later-messages', 'System messages', 'messages', ['messages']],
+      ['later-skills', 'Skills', 'skills', ['skills']],
+      ['later-agents', 'Agent types', 'agents', ['agents']],
+    ])
   })
 
   it('splits at the prompt the first request answered, a command run in the CLI before it among the prompts', () => {
@@ -140,16 +153,16 @@ describe('instructionRows', () => {
     const { later } = instructionSides(instructionRows(flatten(compacted)))
     const read = ({ kinds: [{ entries: [e] }], divider }) => [e.dim, e.note, !!divider]
     expect(tab(later, 'prompts').rows.map(read)).toEqual([[true, 'dropped by a compaction', false], [false, null, true]])
-    expect(tab(later, 'others').rows.map(r => [r.kinds[0].key, !!r.divider])).toEqual([['compact', true]])
+    expect(tab(later, 'later-compact').rows.map(r => [r.kinds[0].key, !!r.divider])).toEqual([['compact', true]])
   })
 
   it('counts by side what a context holds: before a compaction what it dropped, after it what came since', () => {
     const turns = flatten(compacted, { loop: [{ ...strip('System Prompt'), timestamp: at(1) }] })
     const rows  = instructionRows(turns)
     const upTo  = uuid => contextHeld(turns.slice(0, turns.findIndex(t => t.uuid === uuid) + 1))
-    expect(heldTokens(rows, upTo('p1'))).toEqual({ initial: countTokens('System Prompt text'), prompts: countTokens('p1 prompt'), others: 0 })
+    expect(heldTokens(rows, upTo('p1'))).toEqual({ initial: countTokens('System Prompt text'), prompts: countTokens('p1 prompt') })
     expect(heldTokens(rows, upTo('p2'))).toMatchObject({ initial: countTokens('System Prompt text'), prompts: countTokens('p2 prompt') }) // p1 the compaction dropped
-    expect(heldTokens(rows, upTo('p2')).others).toBeGreaterThan(0) // its summary
+    expect(heldTokens(rows, upTo('p2'))['later-compact']).toBeGreaterThan(0) // its summary
   })
 
   it('counts a directive sent again word for word each time, and a listing once', () => {
@@ -158,7 +171,7 @@ describe('instructionRows', () => {
     const rows  = instructionRows(turns)
     const hooks = rows.flatMap(r => r.kinds.filter(k => k.key === 'hooks').flatMap(k => k.entries))
     expect(hooks.map(e => e.held)).toEqual([true, true])
-    expect(heldTokens(rows, contextHeld(turns)).others).toBe(2 * hooks[0].tokens)
+    expect(heldTokens(rows, contextHeld(turns))['later-hooks']).toBe(2 * hooks[0].tokens)
     expect(heldTokens(rows, contextHeld(turns)).initial).toBe(rows[0].kinds[0].entries[0].tokens)
     expect(rows.flatMap(r => r.kinds).filter(k => k.key === 'skills')).toHaveLength(1)
   })
@@ -166,7 +179,7 @@ describe('instructionRows', () => {
   it('carries a rewind\'s break with no prompt of its own to the next row', () => {
     const mark = (uuid, time, n) => human(uuid, time, n, { message: { role: 'user', content: [{ type: 'text', text: '[Request interrupted by user]' }] } })
     const { later } = instructionSides(instructionRows(flatten([human('p1', 1, 1), reply('a1', 2), human('p2', 3, 2), mark('m', 4, 2), reply('a2', 5), skills('s', 6), human('p3', 7, 3)])))
-    expect(tab(later, 'others').rows.map(r => [r.at, !!r.divider])).toEqual([['s', true]])
+    expect(tab(later, 'later-skills').rows.map(r => [r.at, !!r.divider])).toEqual([['s', true]])
     expect(notes(tab(later, 'prompts')).map(([, note]) => note)).toEqual([null, 'no longer in context', null])
   })
 
@@ -204,6 +217,6 @@ describe('instructionRows', () => {
     const { start, later } = instructionSides(instructionRows(flatten([skills('s1', 1), user('p1', 1), reply('a1', 2), { ...att('task_reminder'), timestamp: at(3) }], { loop })))
     const read = t => sectionsOf(t).map(s => [s.name, s.docs.map(d => d.items?.map(i => i.name) ?? d.name ?? d.kind)])
     expect(start.map(read)).toEqual([[['User', ['a.md']], ['Project', ['/p/.claude/rules/r.md', 'b.md']]], [[undefined, [['dataviz']]]]])
-    expect(read(tab(later, 'others'))).toEqual([[undefined, ['messages']]])
+    expect(read(tab(later, 'later-messages'))).toEqual([[undefined, ['messages']]])
   })
 })

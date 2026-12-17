@@ -32,7 +32,6 @@
   & .tint-hooks { --kind: #346ba6; }
   & .tint-messages { --kind: #6fad2b; }
   & .tint-prompts { --kind: var(--you-text); } /* the user's, as the prompts' boxes */
-  & .tint-others { --kind: var(--kind-messages); } /* the breakdown's Messages, as your prompts are, theirs in the user's blue */
   & .tint-later { --kind: var(--kind-messages); } /* the later instructions whole, under everything else */
   & .tint-initial { --kind: #8b929e; } /* the initial instructions whole, under what came later */
   /* The conversation's, muted under the instructions' */
