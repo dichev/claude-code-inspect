@@ -21,11 +21,14 @@ vi.mock('../src/main/Application.js', () => ({ Application: class {
   restart = restart
 } }))
 vi.mock('../src/main/debug.js', () => ({}))
+// unmocked, they would move the real ~/.claude-discover and what claude-discover set up
+vi.mock('../src/main/legacy/moveDataDir.js', () => ({}))
+vi.mock('../src/main/legacy/Legacy.js', () => ({ Legacy: class { migrate() {} } }))
 vi.mock('electron-update-from-npm', () => ({ NpmUpdater: class { createShortcuts() {} } }))
 
 import { app } from 'electron'
 
-const LINK = 'claude-discover://session?id=abc123&date=2026-07-23'
+const LINK = 'claude-code-inspect://session?id=abc123&date=2026-07-23'
 
 // runs main.js afresh as `electron.exe . <args>`
 async function launch(args = [], { lock = true, ephemeral = false } = {}) {

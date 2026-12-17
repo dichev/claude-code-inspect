@@ -166,23 +166,23 @@ const waitForPort = async port => {
 }
 
 describe('proxy end-to-end', () => {
-  let discoverDir, upstream, upstreamPort, proxyPort, proxy
+  let dataDir, upstream, upstreamPort, proxyPort, proxy
   let resets = 0
   const received = []
-  const readRequestLog = () => fs.readFileSync(path.join(discoverDir, 'requests', 'sess-e2e.requests.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
+  const readRequestLog = () => fs.readFileSync(path.join(dataDir, 'requests', 'sess-e2e.requests.jsonl'), 'utf8').trim().split('\n').map(JSON.parse)
   const logCount = () => { try { return readRequestLog().length } catch { return 0 } }
   const awaitLog = async count => { while (logCount() < count) await new Promise(r => setTimeout(r, 25)) } // the record lands only when the upstream response closes — poll for it
 
   const startProxy = async (...extraArgs) => {
     proxy = spawn(process.execPath, [PROXY_PATH, ...extraArgs], {
       stdio: 'ignore',
-      env: { ...process.env, CLAUDE_DISCOVER_DIR: discoverDir, CLAUDE_DISCOVER_PORT: String(proxyPort), CLAUDE_DISCOVER_UPSTREAM: `http://${HOST}:${upstreamPort}` },
+      env: { ...process.env, CLAUDE_CODE_INSPECT_DIR: dataDir, CLAUDE_CODE_INSPECT_PORT: String(proxyPort), CLAUDE_CODE_INSPECT_UPSTREAM: `http://${HOST}:${upstreamPort}` },
     })
     await waitForPort(proxyPort)
   }
 
   beforeAll(async () => {
-    discoverDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cd-proxy-'))
+    dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'inspect-proxy-'))
     upstream = http.createServer((req, res) => {
       // simulates a kept-alive socket the server dropped right as it was reused — the proxy must re-send, never 502
       req.socket.served = (req.socket.served ?? 0) + 1
@@ -213,7 +213,7 @@ describe('proxy end-to-end', () => {
   afterAll(() => {
     proxy?.kill()
     upstream?.close()
-    fs.rmSync(discoverDir, { recursive: true, force: true })
+    fs.rmSync(dataDir, { recursive: true, force: true })
   })
 
   const post = async (extraHeaders = {}) => {
@@ -314,9 +314,9 @@ describe('proxy end-to-end', () => {
 
   it('answers the ping route itself, without forwarding upstream', async () => {
     const before = received.length
-    const res = await fetch(`http://${HOST}:${proxyPort}/claude-discover/ping`)
+    const res = await fetch(`http://${HOST}:${proxyPort}/claude-code-inspect/ping`)
     expect(res.status).toBe(200)
-    expect(await res.text()).toBe('claude-discover-proxy')
+    expect(await res.text()).toBe('claude-code-inspect-proxy')
     expect(received.length).toBe(before)
   })
 
@@ -329,9 +329,9 @@ describe('proxy end-to-end', () => {
     })
     expect(res.status).toBe(200)
     await res.text()
-    const log = path.join(discoverDir, 'requests', 'unattributed.requests.jsonl')
+    const log = path.join(dataDir, 'requests', 'unattributed.requests.jsonl')
     while (!fs.existsSync(log)) await new Promise(r => setTimeout(r, 25)) // lands when the upstream response closes
-    expect(fs.readdirSync(path.join(discoverDir, 'requests'))).toEqual(['sess-e2e.requests.jsonl', 'unattributed.requests.jsonl'])
+    expect(fs.readdirSync(path.join(dataDir, 'requests'))).toEqual(['sess-e2e.requests.jsonl', 'unattributed.requests.jsonl'])
     expect(fs.readFileSync(log, 'utf8').trim().split('\n').map(l => JSON.parse(l).url)).toEqual(['POST /v1/messages'])
   })
 
@@ -346,7 +346,7 @@ describe('proxy end-to-end', () => {
 
   it('logs a client abort as an attempt without a response, not as an upstream error', async () => {
     const before = logCount()
-    const errorLog = () => { try { return fs.readFileSync(path.join(discoverDir, 'proxy.error.log'), 'utf8') } catch { return '' } }
+    const errorLog = () => { try { return fs.readFileSync(path.join(dataDir, 'proxy.error.log'), 'utf8') } catch { return '' } }
     const errorsBefore = errorLog()
     const ctl = new AbortController()
     const pending = fetch(`http://${HOST}:${proxyPort}/v1/messages`, {
@@ -369,8 +369,8 @@ describe('proxy end-to-end', () => {
     const exited = new Promise(r => proxy.once('exit', r))
     const pending = post({ 'x-test-delay': '500' })
     while (!received.at(-1)?.headers['x-test-delay']) await new Promise(r => setTimeout(r, 10)) // wait until it's in flight upstream
-    await fetch(`http://${HOST}:${proxyPort}/claude-discover/exit`, { method: 'POST' })
-    await expect(fetch(`http://${HOST}:${proxyPort}/claude-discover/ping`)).rejects.toThrow()
+    await fetch(`http://${HOST}:${proxyPort}/claude-code-inspect/exit`, { method: 'POST' })
+    await expect(fetch(`http://${HOST}:${proxyPort}/claude-code-inspect/ping`)).rejects.toThrow()
     const res = await pending
     expect(res.status).toBe(200)
     expect(await res.text()).toBe(sse(streamEvents))

@@ -1,0 +1,19 @@
+{
+  "name": "claude-discover",
+  "version": "1.14.0",
+  "type": "module",
+  "description": "Renamed to claude-code-inspect: this package only launches it.",
+  "license": "MIT",
+  "author": "dichev <dichev.lab@gmail.com>",
+  "repository": "github:dichev/claude-code-inspect",
+  "engines": {
+    "node": ">=22"
+  },
+  "main": "main.mjs",
+  "bin": {
+    "claude-discover": "bin/claude-discover.mjs"
+  },
+  "dependencies": {
+    "claude-code-inspect": "^1.14.0"
+  }
+}

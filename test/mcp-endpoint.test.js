@@ -618,11 +618,11 @@ describe('session_open', () => {
 
   it('has the app show the session on its last active day, picked by its file', async () => {
     expect(await open('aaaa1111')).toEqual({
-      text: `Opened aaaa1111 · Fix the login bug in Claude Discover, on ${day}.`, isError: false,
+      text: `Opened aaaa1111 · Fix the login bug in Claude Code Inspect, on ${day}.`, isError: false,
       opens: [{ id: path.join(root, 'proj-one', `${MAIN}.jsonl`), date: day }],
     })
     expect(await open('agent-abc123')).toMatchObject({
-      text: `Opened agent-abc123 · Find login callers in Claude Discover, on ${day}.`,
+      text: `Opened agent-abc123 · Find login callers in Claude Code Inspect, on ${day}.`,
       opens: [{ id: path.join(root, 'proj-one', MAIN, 'subagents', 'agent-abc123.jsonl'), date: day }],
     })
   })

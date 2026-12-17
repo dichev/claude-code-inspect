@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Launches the app from an npm install (`npx claude-discover`): points the local
+// Launches the app from an npm install (`npx claude-code-inspect`): points the local
 // Electron binary at the package root, whose package.json main is out/main/main.js.
 import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url'
 
 const appDir = fileURLToPath(new URL('..', import.meta.url))
 if (!existsSync(new URL('../out/main/main.js', import.meta.url))) {
-  console.error('claude-discover: missing build output — run `npm run build` first')
+  console.error('claude-code-inspect: missing build output — run `npm run build` first')
   process.exit(1)
 }
 
@@ -26,14 +26,14 @@ Electron can't finish installing — its folder isn't writable by your user.
 Global npm packages shouldn't need sudo. The recommended setup is Node from a version
 manager like nvm, which keeps global npm packages in your home folder:
 
-  sudo npm uninstall -g claude-discover
+  sudo npm uninstall -g claude-code-inspect
   wget -qO- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.8/install.sh | bash
 
 Then open a new terminal and run:
 
   nvm install --lts
-  npm install -g claude-discover
-  claude-discover
+  npm install -g claude-code-inspect
+  claude-code-inspect
 
 See https://docs.npmjs.com/resolving-eacces-permissions-errors-when-installing-packages-globally`)
     process.exit(1)

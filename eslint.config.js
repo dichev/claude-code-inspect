@@ -20,7 +20,7 @@ export default [
       'no-undef': 'error',
     },
   },
-  { files: ['src/main/**', 'src/preload/**', 'src/shared/**', 'test/**', 'bin/**', '*.js'], languageOptions: { globals: globals.node } },
+  { files: ['src/main/**', 'src/preload/**', 'src/shared/**', 'test/**', 'bin/**', 'legacy/**', '*.js'], languageOptions: { globals: globals.node } },
   { // main reads the renderer's session view model through one file, so what it depends on there stays in sight
     files: ['src/main/**'],
     ignores: ['src/main/mcp/sessions/fromRenderer.js'],

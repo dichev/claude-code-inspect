@@ -23,7 +23,7 @@ export class MainWindow {
       height: state.height,
       backgroundColor: '#0b0d12',
       autoHideMenuBar: true,
-      title: `Claude Discover v${app.getVersion()}`,
+      title: `Claude Code Inspect v${app.getVersion()}`,
       webPreferences: {
         preload: path.join(import.meta.dirname, '../preload/preload.cjs'),
         contextIsolation: true,

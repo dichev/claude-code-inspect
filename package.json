@@ -1,17 +1,17 @@
 {
-  "name": "claude-discover",
+  "name": "claude-code-inspect",
   "version": "1.13.2",
   "type": "module",
-  "description": "Claude Discover - a desktop tool to explore local Claude Code CLI and SDK sessions on a timeline: conversations, token usage and cost, system prompts, and raw API traffic.",
+  "description": "Claude Code Inspect - a desktop tool to explore local Claude Code CLI and SDK sessions on a timeline: conversations, token usage and cost, system prompts, and raw API traffic.",
   "license": "MIT",
   "author": "dichev <dichev.lab@gmail.com>",
-  "repository": "github:dichev/claude-discover",
+  "repository": "github:dichev/claude-code-inspect",
   "engines": {
     "node": ">=22"
   },
   "main": "out/main/main.js",
   "bin": {
-    "claude-discover": "bin/claude-discover.mjs"
+    "claude-code-inspect": "bin/claude-code-inspect.mjs"
   },
   "files": [
     "out",
@@ -27,8 +27,8 @@
     "lint": "eslint .",
     "proxy": "node bin/proxy.mjs --restart",
     "readme": "gh markdown-preview",
-    "smoke:local": "npm pack && npx -y ./claude-discover-${npm_package_version}.tgz",
-    "smoke:global": "npm pack && npm i -g ./claude-discover-${npm_package_version}.tgz && claude-discover",
+    "smoke:local": "npm pack && npx -y ./claude-code-inspect-${npm_package_version}.tgz",
+    "smoke:global": "npm pack && npm i -g ./claude-code-inspect-${npm_package_version}.tgz && claude-code-inspect",
     "prepack": "npm run build",
     "publish:patch": "npm run test:live && npm version patch && git push --follow-tags"
   },
@@ -83,6 +83,7 @@
     "claude-code",
     "claude-code-proxy",
     "claude-code-inspect",
+    "claude-discover",
     "system-prompt",
     "session-browser",
     "session-explorer",

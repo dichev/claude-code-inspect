@@ -1,8 +1,8 @@
-// Opens claude-discover://session?id=<sessionId>&date=<yyyy-MM-dd> links from other apps.
+// Opens claude-code-inspect://session?id=<sessionId>&date=<yyyy-MM-dd> links from other apps.
 // Routing is shared; only the scheme registration is OS-specific.
 //
 // @windows  registered on every launch (#register) — the link arrives in a second launch's argv
-//           reg delete "HKCU\Software\Classes\claude-discover" /f   # unregister
+//           reg delete "HKCU\Software\Classes\claude-code-inspect" /f   # unregister
 // @macOS    not registered — only an .app bundle can own a scheme, and npx runs bare Electron;
 //           the `open-url` handler is wired so a packaged bundle would work as is
 //           (not the macOS shortcut stub: its shell script would get the URL event, not Electron)
@@ -12,7 +12,7 @@ import { app } from 'electron'
 import { LAUNCH_MODE, LAUNCH_MODES } from '../paths.js'
 
 
-const SCHEME = 'claude-discover'
+const SCHEME = 'claude-code-inspect'
 
 export class DeepLink extends EventEmitter {
   #pending = null

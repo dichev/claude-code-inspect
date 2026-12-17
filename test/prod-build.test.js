@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
-const workDir = join(ROOT, 'node_modules/.cache/claude-discover/prod-build')
+const workDir = join(ROOT, 'node_modules/.cache/claude-code-inspect/prod-build')
 const pkg = JSON.parse(fs.readFileSync(join(ROOT, 'package.json'), 'utf8'))
 
 // One `npm pack` feeds both suites: prepack rebuilds out/ (checked by the first),
@@ -78,7 +78,7 @@ describe('npm package (tarball)', () => {
     expect(pkg.private).toBeUndefined()
     expect(pkg.dependencies.electron).toBeDefined() // devDependencies are not installed by npx
     expect(shipped).toContain(pkg.main)
-    expect(shipped).toContain(pkg.bin['claude-discover'])
+    expect(shipped).toContain(pkg.bin['claude-code-inspect'])
     for (const entry of pkg.files) { // npm pack silently skips an entry gone stale after a rename/delete
       expect(shipped.some(f => f === entry || f.startsWith(`${entry}/`)), `files entry "${entry}" shipped nothing`).toBe(true)
     }

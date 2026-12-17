@@ -1,12 +1,12 @@
 > Session browser + Token costs + API traffic
-# <img src="src/renderer/assets/claude-icon.svg" width="20"> Claude Discover
+# <img src="src/renderer/assets/claude-icon.svg" width="20"> Claude Code Inspect
 
 Ever wondered what Claude Code is **actually** doing all day?
 
 <img width="1100" height="663" alt="Demo: zooming into a day on the timeline with a run that spawned 140 agents, the sessions list's warning badges, one session's system prompt and tool definitions, its API request, and the AI session analysis (sample data)" src="https://github.com/user-attachments/assets/2a3cf94e-eeb7-43ec-9c00-f75aec378580" />
 <br><br>
 
-**Claude Discover** is a desktop app for exploring your local Claude Code data. Every session - from the CLI, Desktop, or SDK - lands on one timeline, where you can:
+**Claude Code Inspect** is a desktop app for exploring your local Claude Code data. Every session - from the CLI, Desktop, or SDK - lands on one timeline, where you can:
 
 - read each conversation, with every tool call the terminal scrolled past
 - see what was sent behind it: system prompt, memory files, tool definitions, injected reminders
@@ -19,13 +19,13 @@ No configuration, no API keys, and **everything stays on your machine**.
 
 The tool works on Windows, macOS, and Linux. If you have Node.js 22+, just try it:
 ```
-npx claude-discover@latest
+npx claude-code-inspect@latest
 ```
 
 Like it and want to keep it around, install it:
 ```
-npm install -g claude-discover
-claude-discover
+npm install -g claude-code-inspect
+claude-code-inspect
 ```
 
 ## Features
@@ -73,7 +73,7 @@ Turn on **MCP tools** in the status bar and Claude Code can ask the app about yo
 
 PRs and feature requests are welcome.
 ```
-git clone https://github.com/dichev/claude-discover.git && cd claude-discover
+git clone https://github.com/dichev/claude-code-inspect.git && cd claude-code-inspect
 npm install
 npm run dev   # start the tool with vite's hot reload
 npm test      # run the test suite

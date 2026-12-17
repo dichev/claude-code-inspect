@@ -129,7 +129,7 @@ export default function SessionList({ sessions, shownTab, projectColors, selecte
         </button>
       )
     }
-    const linked   = !!deepLink && s.filePath === selectedId // opened by a claude-discover:// link, see App.jsx
+    const linked   = !!deepLink && s.filePath === selectedId // opened by a claude-code-inspect:// link, see App.jsx
     const isPinRow = !runKey && pinned.includes(s.filePath)
     return (
       <div

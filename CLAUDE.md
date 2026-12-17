@@ -1,6 +1,6 @@
 # CLAUDE.md
 
-An Electron desktop app that reads **your local Claude Code data** and shows it as a timeline: sessions, conversations, token usage/cost, and (optionally) the raw API traffic captured by a bundled local proxy. Everything is local — no API keys, no telemetry. Published to npm as `claude-discover` (`npx claude-discover`).
+An Electron desktop app that reads **your local Claude Code data** and shows it as a timeline: sessions, conversations, token usage/cost, and (optionally) the raw API traffic captured by a bundled local proxy. Everything is local — no API keys, no telemetry. Published to npm as `claude-code-inspect` (`npx claude-code-inspect`).
 
 Developed on Windows; macOS and Linux are also supported.
 
@@ -15,7 +15,7 @@ npm run test:live     # same + the live passes (real ~/.claude vs ccusage, LiteL
 npm run lint          # eslint . — must pass after every change (style rules live in eslint.config.js)
 npm run proxy         # run the capture proxy standalone (bin/proxy.mjs --restart)
 npm run smoke:local   # npm pack + launch the tarball via npx (npx cache, no shortcuts)
-npm run smoke:global  # npm pack + npm i -g the tarball and launch it (npm uninstall -g claude-discover after)
+npm run smoke:global  # npm pack + npm i -g the tarball and launch it (npm uninstall -g claude-code-inspect after)
 ```
 
 - One test file: `npx vitest run test/<name>.test.js`; one test: add `-t "part of its name"`.
@@ -35,9 +35,11 @@ Every `src/` folder is listed; files are left out. Not a hard constraint — res
 .
 ├── bin/                            standalone scripts, no imports from src/
 │   └── claude/                     the installed statusLine command
+├── legacy/claude-discover/         the old npm name's last release: a package that only launches this one (`npm publish` from its folder)
 ├── src/
 │   ├── main/                       main process: entry point, app wiring & menu (Application), path resolution
-│   │   ├── config/                 the app's own config: ConfigFile (~/.claude-discover/config.json) + pricing seed
+│   │   ├── config/                 the app's own config: ConfigFile (~/.claude-code-inspect/config.json) + pricing seed
+│   │   ├── legacy/                 moves over what the app left set up as claude-discover, its name until 1.14
 │   │   ├── mcp/                    the MCP server other Claude Code sessions read sessions through (tools/: one class each, its reply's template beside it as .md)
 │   │   ├── requests/               API-request reading & parsing (the proxy's log + the transcript's own request records)
 │   │   ├── services/               backend services + the StatusBar switchers (switchers/)
@@ -70,8 +72,8 @@ Three-process Electron split:
 Four independent data sources feed the UI; the comment atop each class named here explains what its source logs and the quirks of reading it:
 
 1. **Session transcripts** — `<CLAUDE_DIR>/projects/**/*.jsonl`, read by the session scanning pipeline below (the API requests they log by `TranscriptInstructions` and `McpTools`).
-2. **Captured API requests** — `~/.claude-discover/requests/<sessionId>.requests.jsonl`, written by `bin/proxy.mjs` and read by `RequestFile`.
-3. **Model prices** — `src/main/config/prices.seed.json` and `~/.claude-discover/prices.current.json`, read by `Pricing`.
+2. **Captured API requests** — `~/.claude-code-inspect/requests/<sessionId>.requests.jsonl`, written by `bin/proxy.mjs` and read by `RequestFile`.
+3. **Model prices** — `src/main/config/prices.seed.json` and `~/.claude-code-inspect/prices.current.json`, read by `Pricing`.
 4. **Debug logs** — `<CLAUDE_DIR>/debug/<sessionId>.txt`, read by `McpDebugLog`.
 
 Everything is date-scoped:

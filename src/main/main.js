@@ -1,8 +1,10 @@
+import './legacy/moveDataDir.js' // first, before anything reads the data dir
 import { app } from 'electron'
 import { DeepLink, findTarget } from './services/DeepLink.js'
 import { Application } from './Application.js'
 import { updater } from './updater.js'
 import { LAUNCH_MODE, LAUNCH_MODES } from './paths.js'
+import { Legacy } from './legacy/Legacy.js'
 
 if (import.meta.env.DEV) await import('./debug.js')  // note dev uses a separate userData profile
 
@@ -14,12 +16,13 @@ if (isFirstInstance) {
   let application = null
   let deepLink = null
   optional('deep links', () => deepLink = new DeepLink().activate())
-  updater.createShortcuts({ appId: 'com.dichev.claude-discover', name: 'Claude Discover', description: 'Browse your local Claude Code sessions' }) // never throws
+  updater.createShortcuts({ appId: 'com.dichev.claude-code-inspect', name: 'Claude Code Inspect', description: 'Browse your local Claude Code sessions' }) // never throws
 
   app.whenReady().then(() => {
     // An npx run is a tryout that mustn't be left running by surprise: it gets no tray, nor the choice of one
     application = new Application({ deepLink, withTray: LAUNCH_MODE !== LAUNCH_MODES.NPX_TEMP })
     application.start()
+    new Legacy({ switchers: application.switchers }).migrate()
   })
 
   app.on('second-instance', (_e, argv) => {

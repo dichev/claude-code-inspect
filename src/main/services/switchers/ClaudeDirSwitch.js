@@ -1,4 +1,4 @@
-// Switch the Claude data directory this app reads from (claudeDir in ~/.claude-discover/config.json).
+// Switch the Claude data directory this app reads from (claudeDir in ~/.claude-code-inspect/config.json).
 // Backs the StatusBar's "Change directory" button and the File menu's source-switcher;
 // sole owner of that config. Picking a new directory restarts the app.
 import { BrowserWindow, dialog } from 'electron'

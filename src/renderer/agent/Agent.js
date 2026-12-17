@@ -44,9 +44,9 @@ export function useAgent(key, meta, { items, instructions, requestLog, debugLog 
   }
 
   // Tagged apart, so the app's own preset runs can be told from the user's questions in the session list
-  const analyze  = () => run(analyzePrompt, 'claude-discover:analyze')
-  const diagnose = () => run(diagnosePrompt, 'claude-discover:diagnose')
-  const ask      = question => run(askPrompt(question), 'claude-discover:ask')
+  const analyze  = () => run(analyzePrompt, 'claude-code-inspect:analyze')
+  const diagnose = () => run(diagnosePrompt, 'claude-code-inspect:diagnose')
+  const ask      = question => run(askPrompt(question), 'claude-code-inspect:ask')
 
   return { ...(results[key] ?? EMPTY), analyze, diagnose, ask }
 }

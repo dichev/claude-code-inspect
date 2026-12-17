@@ -1,4 +1,4 @@
-// DeepLink turns a `claude-discover://session?id=…&date=…` link into a { id, date } target. These
+// DeepLink turns a `claude-code-inspect://session?id=…&date=…` link into a { id, date } target. These
 // tests pin the delivery paths — a cold-start link parked for the renderer to pull, a second launch
 // or a macOS `open-url` emitted as `open` — plus the scheme registration.
 import { describe, it, expect, vi } from 'vitest'
@@ -16,7 +16,7 @@ vi.mock('../src/main/paths.js', () => ({ LAUNCH_MODES: { NPX_TEMP: 'npx-temp' },
 import { app } from 'electron'
 import { DeepLink, findTarget } from '../src/main/services/DeepLink.js'
 
-const LINK = 'claude-discover://session?id=abc123&date=2026-07-23'
+const LINK = 'claude-code-inspect://session?id=abc123&date=2026-07-23'
 const TARGET = { id: 'abc123', date: '2026-07-23' }
 
 // a DeepLink activated in the first instance, launched as `electron.exe . <args>`
@@ -92,20 +92,20 @@ describe('delivery', () => {
     const emitted = vi.fn()
     deepLink.on('open', emitted)
     deepLink.takePending() // the renderer is up, so any target would be pushed
-    openUrl('claude-discover://session')
+    openUrl('claude-code-inspect://session')
     expect(emitted).not.toHaveBeenCalled()
   })
 })
 
 describe('link parsing', () => {
   it.each([
-    ['claude-discover://session?id=abc123&date=2026-07-23',  TARGET],
-    ['claude-discover://session/?id=abc123&date=2026-07-23', TARGET],                 // Windows normalises the host
-    ['claude-discover://session?id=abc123',                  { id: 'abc123', date: null }],
-    ['claude-discover://session?date=2026-07-23',            null],                   // an id is the one thing required
-    ['claude-discover://session',                            null],
-    ['claude-discover://[',                                  null],                   // unparseable — ignored, never thrown
-    ['https://example.com/?id=nope',                         null],                   // not our scheme
+    ['claude-code-inspect://session?id=abc123&date=2026-07-23',  TARGET],
+    ['claude-code-inspect://session/?id=abc123&date=2026-07-23', TARGET],                 // Windows normalises the host
+    ['claude-code-inspect://session?id=abc123',                  { id: 'abc123', date: null }],
+    ['claude-code-inspect://session?date=2026-07-23',            null],                   // an id is the one thing required
+    ['claude-code-inspect://session',                            null],
+    ['claude-code-inspect://[',                                  null],                   // unparseable — ignored, never thrown
+    ['https://example.com/?id=nope',                             null],                   // not our scheme
   ])('%s → %j', (url, expected) => {
     expect(findTarget(['electron.exe', '.', url])).toEqual(expected)
   })
@@ -114,7 +114,7 @@ describe('link parsing', () => {
 describe('scheme registration', () => {
   it('points the scheme at this Electron binary and app dir', () => {
     launch()
-    expect(app.setAsDefaultProtocolClient).toHaveBeenCalledWith('claude-discover', process.execPath, ['C:\\repo'])
+    expect(app.setAsDefaultProtocolClient).toHaveBeenCalledWith('claude-code-inspect', process.execPath, ['C:\\repo'])
   })
 
   it.each([

@@ -1,6 +1,6 @@
 // Local logging proxy for Claude Code's API traffic — captures what transcripts never record
 // (system prompt, tool definitions, injected reminders, request params) plus the raw responses.
-// Capture must never fail or delay a request: errors go to ~/.claude-discover/proxy.error.log.
+// Capture must never fail or delay a request: errors go to ~/.claude-code-inspect/proxy.error.log.
 //
 // Usage: node bin/proxy.mjs [--restart] — config in proxy.config.js. ProxySwitch runs it as a
 // login service (LoginService) and points Claude Code here via env.ANTHROPIC_BASE_URL.
@@ -106,7 +106,7 @@ function decode(encoding, buf) {
 }
 
 // ── 2. Claude Code capture ───────────────────────────────────────────────────
-// One JSON record per exchange in ~/.claude-discover/requests/<sessionId>.requests.jsonl
+// One JSON record per exchange in ~/.claude-code-inspect/requests/<sessionId>.requests.jsonl
 // (session id from the X-Claude-Code-Session-Id header; requests without a usable one go to the UNATTRIBUTED log).
 
 // Keep the header name (useful signal) but never the credential.
@@ -252,7 +252,7 @@ if (isMain) {
     upstream: upstream,
     onExchange: logRequest,
     onError: logError,
-    errorBody: err => JSON.stringify({ type: 'error', error: { type: 'api_error', message: `claude-discover proxy: upstream unreachable (${err.code || err.message})` } }),
+    errorBody: err => JSON.stringify({ type: 'error', error: { type: 'api_error', message: `claude-code-inspect proxy: upstream unreachable (${err.code || err.message})` } }),
     onExit: () => drain(),
   })
   // Stop listening at once (frees the port for a successor) but let in-flight responses finish — exiting outright would cut a reply mid-stream

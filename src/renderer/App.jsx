@@ -115,7 +115,7 @@ export default function App() {
     showMcpTools(false)
   }
 
-  // Deep link (claude-discover://session?id=…&date=…): jump to the session's day and select it
+  // Deep link (claude-code-inspect://session?id=…&date=…): jump to the session's day and select it
   const openDeepLink = useEffectEvent(({ id, date }) => {
     const day = date && parse(date, 'yyyy-MM-dd', new Date())
     if (day && !isNaN(day)) { // without a usable date just select within the period already shown

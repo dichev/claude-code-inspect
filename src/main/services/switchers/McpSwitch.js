@@ -31,27 +31,27 @@ export class McpSwitch {
     const { url } = this.#endpoint
     if (this.#registered() === url) return
     await this.deactivate() // an entry of ours with a stale address
-    await this.#claude('add', '--transport', 'http', '--scope', 'user', MCP_NAME, url)
+    await claudeMcp('add', '--transport', 'http', '--scope', 'user', MCP_NAME, url)
   }
 
   async deactivate() {
-    if (this.#registered()) await this.#claude('remove', '--scope', 'user', MCP_NAME)
+    if (this.#registered()) await claudeMcp('remove', '--scope', 'user', MCP_NAME)
   }
 
   // The address Claude Code has for our server; undefined when it has none
   #registered() {
     try { return JSON.parse(fs.readFileSync(CLAUDE_JSON, 'utf8')).mcpServers?.[MCP_NAME]?.url } catch { return undefined }
   }
+}
 
-  async #claude(...args) {
-    const claude = await which('claude', { nothrow: true })
-    if (!claude) throw new Error(`Claude Code's CLI isn't on the PATH. Run it yourself: claude mcp ${args.join(' ')}`)
-    // @windows an npm-installed CLI is a .cmd, which only a shell can run
-    const cmd = /\.(cmd|bat)$/i.test(claude)
-    try {
-      await run(cmd ? `"${claude}"` : claude, ['mcp', ...args], { shell: cmd, timeout: 30_000, windowsHide: true })
-    } catch (err) {
-      throw new Error(`claude mcp ${args[0]} failed: ${(err.stderr || err.stdout || err.message).trim()}`)
-    }
+export async function claudeMcp(...args) {
+  const claude = await which('claude', { nothrow: true })
+  if (!claude) throw new Error(`Claude Code's CLI isn't on the PATH. Run it yourself: claude mcp ${args.join(' ')}`)
+  // @windows an npm-installed CLI is a .cmd, which only a shell can run
+  const cmd = /\.(cmd|bat)$/i.test(claude)
+  try {
+    await run(cmd ? `"${claude}"` : claude, ['mcp', ...args], { shell: cmd, timeout: 30_000, windowsHide: true })
+  } catch (err) {
+    throw new Error(`claude mcp ${args[0]} failed: ${(err.stderr || err.stdout || err.message).trim()}`)
   }
 }

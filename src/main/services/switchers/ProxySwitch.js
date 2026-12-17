@@ -16,7 +16,7 @@ const NODE = await which('node', { nothrow: true }) ?? 'node'
 const SETTINGS_RELOAD_GRACE_MS = 3000
 
 export class ProxySwitch {
-  #service = new LoginService({ name: 'claude-discover-proxy', command: [NODE, PROXY_PATH] })
+  #service = new LoginService({ name: 'claude-code-inspect-proxy', command: [NODE, PROXY_PATH] })
 
   async status() {
     return {

@@ -1,1 +1,1 @@
-Opened {{session}} · {{{label}}} in Claude Discover, on {{day}}.
+Opened {{session}} · {{{label}}} in Claude Code Inspect, on {{day}}.

@@ -1,7 +1,7 @@
 import { app, Menu, Notification, Tray, nativeImage } from 'electron'
 import { config } from '../config/ConfigFile.js'
 
-const NAME = 'Claude Discover'
+const NAME = 'Claude Code Inspect'
 export const TRAY_NAME = process.platform === 'darwin' ? 'menu bar' : 'tray' // @macOS
 
 // Keeps the app running after its window closes, behind a tray icon that shows it again (keepInTray in config.json, on unless turned off).

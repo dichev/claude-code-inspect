@@ -49,7 +49,7 @@ const mcpTooltip = <>
   <p>Works while this app is open.</p>
 </>
 const mcpChanges = url => <pre>{`"mcpServers": {
-  "claude-discover": { "type": "http", "url": "${url}" }
+  "claude-code-inspect": { "type": "http", "url": "${url}" }
 }`}</pre>
 
 const claudeDirTooltip = <>
@@ -238,7 +238,7 @@ export default function StatusBar({ sessionCount = 0, settings, mcpToolsShown, o
       <StatusSwitch service={statusline} tooltip={statuslineTooltip} changes={statuslineChanges}>
         Status line : <span className="statusbar-state">{statusline.on ? 'ON' : 'off'}</span>
       </StatusSwitch>
-      <StatusSwitch service={claudedir} button="Change directory" className="statusbar-claude-dir" tooltip={claudeDirTooltip} changes={claudeDirChanges} changesTitle="Changes in ~/.claude-discover/config.json">
+      <StatusSwitch service={claudedir} button="Change directory" className="statusbar-claude-dir" tooltip={claudeDirTooltip} changes={claudeDirChanges} changesTitle="Changes in ~/.claude-code-inspect/config.json">
         Claude dir: <code>{claudeDir}</code>
       </StatusSwitch>
     </div>
