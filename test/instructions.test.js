@@ -29,7 +29,7 @@ describe('instructionsOf', () => {
       { type: 'user', uuid: 'u', timestamp: ts, message: { role: 'user', content: [{ type: 'text', text: 'fix it' }, image] } },
     ])
     expect(kept(turns).map(b => b.attachment?.type ?? b.type)).toEqual(['selected_lines_in_ide', 'text', 'image'])
-    expect(instructionRows(turns).flatMap(r => r.kinds.map(k => [k.key, k.entries.map(e => e.label)]))).toEqual([['prompts', ['fix it']], ['attached', ['Selection in IDE: a.js:L1-2', 'Image']]])
+    expect(instructionRows(turns).flatMap(r => r.kinds.map(k => [k.key, k.entries.map(e => e.label)]))).toEqual([['attached', ['Selection in IDE: a.js:L1-2', 'Image']], ['prompts', ['fix it']]])
   })
 
   it('keeps a skill call and the reminders that steer, not Claude\'s words, tool calls or facts', () => {
@@ -113,13 +113,13 @@ describe('instructionRows', () => {
 
   const tab = (later, key) => later.find(t => t.key === key)
 
-  it('splits at the first prompt: the initial context by kind, a side request not counted, then the user\'s prompts and the rest', () => {
+  it('splits at the first prompt: the initial context by kind in the order Claude reads it, a side request not counted, then the user\'s prompts and the rest', () => {
     const loop = [strip('System Prompt'), { ...strip('CLAUDE.md'), name: 'CLAUDE.md', kind: 'agent' }].map(s => ({ ...s, timestamp: at(1) })) // a subagent's loop is in context too
     const side = [{ ...strip('System Prompt'), timestamp: at(1), kind: 'title', memory_type: 'Session title' }]
     const { start, later } = instructionSides(instructionRows(flatten([skills('s1', 1), user('p1', 1), reply('a1', 2), att('task_reminder')], { loop, side })))
-    expect(start.map(k => k.key)).toEqual(['memory', 'prompt', 'skills'])
-    expect(start[1].tokens).toBe(countTokens('System Prompt text'))
-    expect(start[1].entries.filter(e => e.side).map(e => e.note)).toEqual([expect.stringContaining('not in context')])
+    expect(start.map(k => k.key)).toEqual(['prompt', 'memory', 'skills']) // what the request sent leads what was logged with the prompt
+    expect(start[0].tokens).toBe(countTokens('System Prompt text'))
+    expect(start[0].entries.filter(e => e.side).map(e => e.note)).toEqual([expect.stringContaining('not in context')])
     expect(later.map(t => [t.key, t.rows.map(r => r.kinds.map(k => k.key))])).toEqual([['prompts', [['prompts']]], ['others', [['messages']]]])
   })
 
@@ -192,18 +192,18 @@ describe('instructionRows', () => {
       att('selected_lines_in_ide', { filename: 'a.js', lineStart: 1, lineEnd: 2, content: 'code' }),
       { type: 'user', uuid: 'u', timestamp: ts, message: { role: 'user', content: 'fix it' } },
     ])))
-    expect(later.map(t => [t.key, t.rows.map(r => r.kinds.map(k => k.key))])).toEqual([['prompts', [['prompts', 'attached']]]])
+    expect(later.map(t => [t.key, t.rows.map(r => r.kinds.map(k => k.key))])).toEqual([['prompts', [['attached', 'prompts']]]])
     const [{ docs: [doc] }] = sectionsOf(later[0])
     expect([doc.label, doc.parts.map(p => p.kind)]).toEqual(['fix it', ['prompts', 'attached']])
     expect(doc.tokens).toBe(doc.parts[0].tokens + doc.parts[1].tokens)
   })
 
-  it('sections a tab\'s tree: memory files by type, a listing by its items, the other instructions by kind', () => {
+  it('sections a tab\'s tree in the order Claude reads it: memory files by type, a listing by its items, the other instructions as they came', () => {
     const memory = (name, memory_type) => ({ ...strip(`/${name}`), name, memory_type, timestamp: at(1) })
     const loop   = [memory('a.md', 'User'), memory('/p/.claude/rules/r.md', 'Project'), memory('b.md', 'Project')]
     const { start, later } = instructionSides(instructionRows(flatten([skills('s1', 1), user('p1', 1), reply('a1', 2), { ...att('task_reminder'), timestamp: at(3) }], { loop })))
     const read = t => sectionsOf(t).map(s => [s.name, s.docs.map(d => d.items?.map(i => i.name) ?? d.name ?? d.kind)])
-    expect(start.map(read)).toEqual([[['Project', ['b.md', '/p/.claude/rules/r.md']], ['User', ['a.md']]], [[undefined, [['dataviz']]]]])
-    expect(read(tab(later, 'others'))).toEqual([['System messages', ['messages']]])
+    expect(start.map(read)).toEqual([[['User', ['a.md']], ['Project', ['/p/.claude/rules/r.md', 'b.md']]], [[undefined, [['dataviz']]]]])
+    expect(read(tab(later, 'others'))).toEqual([[undefined, ['messages']]])
   })
 })

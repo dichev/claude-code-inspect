@@ -210,7 +210,7 @@ function InputRow({ kind, turns, point, index, byAgent }) {
       </div>
       {(groups.length > 0 || (open ? folded.length : counted.size) > 0) && (
         <div className="msg-context">
-          {groups.map(g => <SystemGroup key={g.key} group={g} />)}
+          {groups.map((g, i) => <SystemGroup key={`${g.key}-${i}`} group={g} />)}
           {groups.filter(g => g.tokens > 0).length > 1 && <TotalTokens tokens={groups.reduce((sum, g) => sum + g.tokens, 0)} />}
           {folded.map((b, i) => counted.has(b) ? <div key={i} className="listed"><Block block={b} /></div> : open && <Block key={i} block={b} />)}
         </div>

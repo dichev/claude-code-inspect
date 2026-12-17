@@ -157,16 +157,8 @@
     & > span { overflow: hidden; text-overflow: ellipsis; }
     &:hover { color: var(--text); background: var(--bg-message); }
     &[aria-selected="true"] { flex: none; color: var(--text); background: none; border-bottom-color: var(--kind); cursor: default; }  }
-  /* The shown tab's tokens, in the tree's type and inset, so they line up with its column */
-  & > .instruction-tokens {
-    flex: none;
-    align-self: center;
-    margin-left: auto;
-    padding: 0 6px 2px 12px;
-    font-family: var(--font-mono), monospace;
-    font-size: 0.88em;
-    color: var(--text-soft);
-  }
+  /* What the session is about, set apart at the far right */
+  & > .instructions-about { flex: none; margin-left: auto; box-shadow: -5px 0 0 -4px var(--border); }
 }
 
 /* A page apart from the titles around it, as Claude's cards */

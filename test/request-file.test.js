@@ -248,13 +248,14 @@ describe('RequestParser.strips', () => {
     ].join('\n') + '\n')
     const files = await stripsOf('sess-2')
     expect(files.map(f => f.file_path)).toEqual([
-      'System Prompt', 'C:\\Users\\me\\.claude\\CLAUDE.md', 'D:\\proj\\CLAUDE.md', 'C:\\Users\\me\\.claude\\projects\\p\\memory\\MEMORY.md',
-      'Session Context', // the rest of the reminder, once its files are strips of their own
+      'System Prompt',
+      'Session Context', // the rest of the reminder, once its files are strips of their own, where the reminder opens
+      'C:\\Users\\me\\.claude\\CLAUDE.md', 'D:\\proj\\CLAUDE.md', 'C:\\Users\\me\\.claude\\projects\\p\\memory\\MEMORY.md',
     ])
     expect(files[0]).toMatchObject({ source: 'system', memory_type: '', model: 'claude-sonnet-5', content: 'Be terse' })
     expect(files.slice(1).every(f => f.source === 'message')).toBe(true) // read from the user message's reminder
     expect(files.every(f => f.timestamp === '2026-07-14T10:00:00.000Z')).toBe(true) // first sight wins
-    expect(files[4]).toMatchObject({ memory_type: 'system-reminder', content: "As you answer the user's questions, you can use the following context:\n"
+    expect(files[1]).toMatchObject({ memory_type: 'system-reminder', content: "As you answer the user's questions, you can use the following context:\n"
       + "# userEmail\nme@example.com\n# currentDate\nToday's date is 2026-07-17.\n\n      IMPORTANT: this context may or may not be relevant to your tasks." })
   })
 
@@ -277,18 +278,29 @@ describe('RequestParser.strips', () => {
           { role: 'user', content: wrap('[SYSTEM NOTIFICATION - NOT USER INPUT]\n<task-notification>done</task-notification>') + 'again' }] } },
     ].map(r => JSON.stringify(r)).join('\n') + '\n')
     const files = await stripsOf('sess-rem')
+    // in the order the message holds them
     expect(files.map(f => [f.file_path, f.memory_type])).toEqual([
-      ['Deferred Tools', '1 deferred system tool'],
       ['D:\\proj\\CLAUDE.md', 'Project'], // the wrapper reminder is nothing but its files — no strip of its own
       ['C:\\m\\MEMORY.md', 'Auto'], // and so is the auto-memory's
       ['Session Context', 'system-reminder'],
+      ['Deferred Tools', '1 deferred system tool'],
       ['Attribution', 'system-reminder'],
       ['The user opened the file D:\\proj\\…', 'system-reminder'], // unlisted opening line, shortened
       ['Notification', 'system-reminder'],
     ])
-    expect(files[3].content).toBe("As you answer the user's questions, you can use the following context:\n# gitStatus\nclean")
-    expect(files.find(f => f.file_path === 'Deferred Tools').items).toBeUndefined() // system tools alone don't fold under a "System" of their own
+    expect(files[2].content).toBe("As you answer the user's questions, you can use the following context:\n# gitStatus\nclean")
+    expect(files[3].items).toBeUndefined() // system tools alone don't fold under a "System" of their own
     expect(files.slice(0, -1).every(f => f.timestamp === '2026-07-14T10:00:00.000Z')).toBe(true) // a repeated reminder dedups by content
+  })
+
+  it('orders a memory file by the reminder that loads it, not by a prompt naming its path', async () => {
+    const wrap = t => `<system-reminder>\n${t}\n</system-reminder>`
+    const reminders = wrap('Attribution for git commits and pull requests you create from here on:\n- none')
+      + wrap('Contents of D:\\proj\\sub\\CLAUDE.md:\n\nBody.')
+    fs.writeFileSync(path.join(dir, 'sess-mention.requests.jsonl'), JSON.stringify({ type: 'api-request', url: 'POST /v1/messages', status: 200,
+      timestamp: '2026-07-14T10:00:00.000Z', request: { model: 'claude-sonnet-5', tools: [],
+        messages: [{ role: 'user', content: [{ type: 'text', text: 'update D:\\proj\\sub\\CLAUDE.md' }, { type: 'text', text: reminders }] }] } }) + '\n')
+    expect((await stripsOf('sess-mention')).map(f => f.file_path)).toEqual(['Attribution', 'D:\\proj\\sub\\CLAUDE.md'])
   })
 
   it('splits the skills, agent-type and MCP-instruction reminders into one entry each, keeping the text around them', async () => {

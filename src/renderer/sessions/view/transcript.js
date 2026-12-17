@@ -104,7 +104,10 @@ const noteTurn = (it, note, uuid) => metaTurn(it, 'system', [{ type: 'system', f
 export function flatten(items, { loop = [], side = [], compacts = [], mcp = [] } = {}) {
   const summarizing = [...compacts]
   const connectors = connectorNames(items, [...loop, ...side])
-  const instruction = it => ({ type: 'instruction', it: labelItems(connectors, it) })
+  // The request's deferred-tool roster reaches Claude where the transcript logged its update, after the context block logged before it
+  const rosters     = [] // { ts, after } of each deferred-tool update a strip lists
+  const after       = it => it.file_path === 'Deferred Tools' ? rosters.findLast(r => r.ts <= it.timestamp)?.after : undefined
+  const instruction = it => ({ type: 'instruction', it: labelItems(connectors, it), after: after(it) })
   // a server named by its id where the instructions naming its connector reached only the requests
   const named = turn => ({ ...turn, servers: turn.servers.map(s => s.name === s.key && connectors.has(s.key) ? { ...s, name: connectors.get(s.key) } : s) })
   const turns = []
@@ -133,7 +136,10 @@ export function flatten(items, { loop = [], side = [], compacts = [], mcp = [] }
     const ts = it.timestamp ? Date.parse(it.timestamp) : null
     const prevTs = lastTs
     if (ts != null) lastTs = ts
-    if (it._listed) continue // an attachment the request's System items already list
+    if (it._listed) { // an attachment the request's System items already list
+      if (it.attachment.type === 'deferred_tools_delta') rosters.push({ ts: it.timestamp, after: turns.at(-1)?.blocks.at(-1) })
+      continue
+    }
     // Rendered just before the record carrying the change, under its own key (state records have no uuid)
     const change = stateNote(it, state)
     if (change) turns.push(noteTurn(it, change, `state-${turns.length}`))
@@ -304,10 +310,14 @@ export function flatten(items, { loop = [], side = [], compacts = [], mcp = [] }
     const blocks = list.map(instruction)
     slot({ ...metaTurn({ timestamp: ts }, 'instruction', blocks, `instructions-${ts}`), ts: Date.parse(ts) - 500 })
   }
-  // What a prompt's request sent (or offered) shows above the prompt; a mid-turn request's, below the tool work it followed
+  // What a prompt's request sent (or offered) shows above the prompt, ahead of all the context logged right above it (Claude Desktop
+  // stamps it a moment before the prompt, a SessionStart hook's output well before): the request leads with its system prompt and
+  // tools, and that context reaches Claude in its messages. A mid-turn request's shows below the tool work it followed
   const abovePrompt = turn => {
-    const i = out.findLastIndex(t => t.ts != null && t.ts <= turn.ts && isConversation(t))
-    out[i]?.role === 'user' ? out.splice(i, 0, turn) : slot(turn)
+    let i = out.findLastIndex(t => t.ts != null && t.ts <= turn.ts && isConversation(t))
+    if (out[i]?.role !== 'user') return slot(turn)
+    while (i > 0 && out[i - 1].role === 'system' && isContextTurn(out[i - 1])) i--
+    out.splice(i, 0, turn)
   }
   // The MCP servers a request had lead what it sent: they connected as its process started
   for (const turn of mcp) {
@@ -406,22 +416,27 @@ export const groupOf = b => {
   return STRIP_GROUPS[b.it.file_path] ?? (b.it.name ? 'memory' : 'context') // only memory files carry a `name`
 }
 
-// In request order (system → tools → messages)
-const GROUP_ORDER = ['prompt', 'tools', 'mcp', 'memory', 'skills', 'agents', 'context']
-
-// What a System row lists — the requests' strips, MCP servers and counted context — folded by what each one is.
+// What a System row lists — the requests' strips, MCP servers and counted context — folded by what each one is, in the exact order
+// Claude reads them: a group runs while its kind does, so a kind read twice apart shows twice. What has no place of its own joins its
+// kind's first block: the MCP servers' connections (which no request sends) their instructions, an output style the system prompt it's
+// part of. The deferred-tool roster goes after the block flatten found it logged `after`.
 // Attachments the model never read stay in the row's own fold unless the session's context is there to take them.
 export function systemGroups(turns) {
   const blocks = turns.flatMap(t => t.blocks)
-  const rows   = Object.groupBy(blocks.filter(b => b.type === 'instruction' || b.type === 'mcp' || (b.folded && isCounted(b))), groupOf)
-  rows.context?.push(...blocks.filter(b => b.type === 'attachment' && b.folded && !isCounted(b)))
-  rows.prompt?.sort((a, b) => (a.type === 'attachment') - (b.type === 'attachment')) // the prompt leads its output style, logged ahead of it
-  return GROUP_ORDER.filter(key => rows[key]).map(key => ({
-    key,
-    blocks: rows[key],
-    title: groupTitle(key, rows[key]),
-    tokens: rows[key].reduce((sum, b) => sum + blockTokens(b), 0),
-  }))
+  const listed = blocks.filter(b => b.type === 'instruction' || b.type === 'mcp' || (b.folded && isCounted(b)))
+  const joins  = b => b.type === 'mcp' || (b.type === 'attachment' && groupOf(b) === 'prompt')
+  const at     = b => blocks.includes(b.after) ? blocks.indexOf(b.after) + 0.25 : blocks.indexOf(b)
+  const place  = b => {
+    const first = joins(b) && listed.find(p => !joins(p) && groupOf(p) === groupOf(b))
+    return first ? at(first) + 0.5 : at(b)
+  }
+  const runs = []
+  for (const [, b] of listed.map(b => [place(b), b]).sort(([a], [b]) => a - b)) {
+    if (runs.at(-1)?.key === groupOf(b)) runs.at(-1).blocks.push(b)
+    else runs.push({ key: groupOf(b), blocks: [b] })
+  }
+  runs.findLast(r => r.key === 'context')?.blocks.push(...blocks.filter(b => b.type === 'attachment' && b.folded && !isCounted(b)))
+  return runs.map(({ key, blocks }) => ({ key, blocks, title: groupTitle(key, blocks), tokens: blocks.reduce((sum, b) => sum + blockTokens(b), 0) }))
 }
 
 // The servers of a row's MCP blocks, each once, as the last block has it: a later block updates an earlier one's

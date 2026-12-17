@@ -4,7 +4,7 @@ import { identity } from '../context/contextHeld.js'
 import { blockSize } from '../context/blockParts.js'
 import { instructionKind } from './instructions.js'
 
-// What leads a request, the user's own memory files first, then what the conversation adds
+// The kinds' names
 const KINDS = {
   memory: 'Memory files', prompt: 'System prompt', tools: 'System tools', mcp: 'MCP servers', skills: 'Skills', agents: 'Agent types',
   compact: 'Compact summary', loaded: 'Skills loaded', hooks: 'Hooks', messages: 'System messages', prompts: 'Your prompts',
@@ -42,8 +42,5 @@ export function entryOf(b, t) {
   }
 }
 
-// `entries` by kind, as [{ key, name, entries }]
-export function byKind(entries) {
-  const groups = Object.groupBy(entries, e => e.kind)
-  return Object.entries(KINDS).filter(([key]) => groups[key]).map(([key, name]) => ({ key, name, entries: groups[key] }))
-}
+// `entries` by kind, as [{ key, name, entries }]: in the order Claude reads them, each kind where its first one comes
+export const byKind = entries => Object.entries(Object.groupBy(entries, e => e.kind)).map(([key, list]) => ({ key, name: KINDS[key], entries: list }))

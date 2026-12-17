@@ -34,6 +34,21 @@ export const texts = c => (Array.isArray(c) ? c.map(p => p?.text) : [c]).filter(
 // must not parse as one the harness injected.
 const injectedTexts = req => (req?.messages || []).filter(m => m?.role !== 'assistant').flatMap(m => texts(m.content))
 
+// The messages' new strips in the order Claude reads them, each found by how it opens (a memory file by its header, the deferred roster
+// by its intro, a reminder by its first line — the rest may have had memory files cut from it); the latest match, since what's new sits
+// last. One not found keeps its place after the strip before it. The roster rides the reminders of the first user message on older CLIs,
+// and the context sent after the prompt on newer ones
+function inMessageOrder(req, strips) {
+  if (strips.length < 2) return strips
+  const all  = injectedTexts(req).join('\n\0')
+  let last   = -1
+  const at   = f => {
+    const i = f.file_path === 'Deferred Tools' ? all.search(DEFERRED_INTRO) : all.lastIndexOf(f.name ? `Contents of ${f.file_path}` : f.content.split('\n')[0])
+    return (last = i === -1 ? last : i)
+  }
+  return strips.map(f => [at(f), f]).sort(([a], [b]) => a - b).map(([, f]) => f)
+}
+
 // A tool that turns up mid-conversation (a late MCP server, a notification tool) is defined in a system
 // message's tool_addition block, never in `tools`
 const addedTools = req => (req?.messages || []).flatMap(m => Array.isArray(m?.content) ? m.content : [])
@@ -54,11 +69,12 @@ export class RequestParser {
   }
 
   // Every strip a request carries that this parser hasn't returned yet, in request order
-  // (system → tools → messages) — first sight wins
+  // (system → tools → messages, see inMessageOrder) — first sight wins
   strips(rec) {
     const files = this.memoryFiles(rec)
+    const fresh = f => f && !this.seenStrips.has(f.hash) // only the new ones need ordering, the history holds the rest again
     const found = [...this.systemPrompt(rec), ...files.filter(f => f.source === 'system'), ...this.systemTools(rec),
-      this.deferredStrip(rec), ...files.filter(f => f.source === 'message'), ...this.reminderStrips(rec)]
+      ...inMessageOrder(rec.request, [this.deferredStrip(rec), ...files.filter(f => f.source === 'message'), ...this.reminderStrips(rec)].filter(fresh))]
     return found.filter(f => {
       if (!f || this.seenStrips.has(f.hash)) return false
       this.seenStrips.add(f.hash)

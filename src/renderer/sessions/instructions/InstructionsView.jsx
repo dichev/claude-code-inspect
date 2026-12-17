@@ -51,7 +51,6 @@ export default function InstructionsView({ items, turns, dir, context, about, ma
   const parts    = side.key === 'initial' ? start : side.key === 'later' ? [initial, ...kept]
     : heldParts([initial, { key: 'later', name: SIDES.later, tokens: sum(kept) }], talk, conversationTokens(point), context.point.size)
   const sections = shown && shown !== UNSPLIT && sectionsOf(shown)
-  const total    = !shown ? null : sections ? sum(sections.flatMap(s => s.docs)) : parts.find(p => p.key === UNSPLIT.key).tokens
   const limit    = fmtCompact(context.limit).replace('.0', '')
   const atMark   = marked >= 0 && ` at ${format(groups[marked].turns[0].ts, 'HH:mm')}`
   return (
@@ -67,10 +66,10 @@ export default function InstructionsView({ items, turns, dir, context, about, ma
             : <span>context {context.rough && '~ '}{fmtCompact(context.point.size)} of {limit} tokens{atMark}</span>}
         </div>
         <ContextBar parts={parts} tabs={side.tabs} shown={shown?.key} onPick={key => setTab(opens(key))} />
-        <Tabs tabs={side.tabs} about={side === sides[0] && intro && about} shown={shown} total={total} onPick={setTab} />
+        <Tabs tabs={side.tabs} about={side === sides[0] && intro && about} shown={shown} onPick={setTab} />
         {!shown ? <About {...about} />
           : sections ? <Documents key={shown.key} sections={sections} dir={dir} at={at} onMark={side.key === 'initial' ? undefined : onMark} />
-          : <Unsplit tokens={total} thinking={encryptedThinking(point)} continuesFrom={context.continuesFrom} />}
+          : <Unsplit tokens={parts.find(p => p.key === UNSPLIT.key).tokens} thinking={encryptedThinking(point)} continuesFrom={context.continuesFrom} />}
       </section>
     </div>
   )
@@ -142,17 +141,16 @@ function ContextBar({ parts, tabs, shown, onPick }) {
   )
 }
 
-// A side's tabs, the `shown` one's `total` tokens at the right, over the tree's; before them, where given, one of what the session is
-// `about`, shown while none of them is
-const Tabs = ({ tabs, about, shown, total, onPick }) => (
+// A side's tabs; after them, set apart at the far right, where given, one of what the session is `about`, shown while none of them is:
+// the prompt comes last, after all Claude reads ahead of it
+const Tabs = ({ tabs, about, shown, onPick }) => (
   <div className="instructions-tabs" role="tablist">
-    {about && <button type="button" role="tab" aria-selected={!shown} className="tint-prompts" onClick={() => onPick(null)}><span>{about.prompt ? 'Prompt' : 'Title'}</span></button>}
     {tabs.map(tab => (
       <button key={tab.key} type="button" role="tab" aria-selected={tab === shown} className={`tint-${tab.key}`} onClick={() => onPick(tab.key)}>
         <span data-tooltip-content={tab.name} data-tip-if-truncated>{tab.name}</span>
       </button>
     ))}
-    <ApproxTokens tokens={total} />
+    {about && <button type="button" role="tab" aria-selected={!shown} className="tint-prompts instructions-about" onClick={() => onPick(null)}><span>{about.prompt ? 'Prompt' : 'Title'}</span></button>}
   </div>
 )
 

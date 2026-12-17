@@ -343,13 +343,20 @@ describe('flatten — a prompt\'s context', () => {
     expect(groupTurns(tied).map(g => g.kind)).toEqual(['system', 'user', 'assistant'])
   })
 
-  it('joins what the prompt\'s request sent, above the prompt', () => {
+  it('lists the request\'s deferred tools where the transcript logged their update, among the context they\'re sent with', () => {
+    const strips = [{ timestamp: at(867), file_path: 'System Prompt', content: 'x' }, { timestamp: at(867), file_path: 'Deferred Tools', content: 'x' }]
+    const update = { ...att('u', 787, 'deferred_tools_delta'), _listed: true } // the request's roster lists it
+    const [row] = groupTurns(flatten([prompt('p', 787), { ...att('d', 787, 'date'), rendered: [{ content: 'Today is Friday.' }] }, update, att('s', 787), reply('r', 900)], { loop: strips }))
+    expect(systemGroups(row.turns).map(g => g.key)).toEqual(['prompt', 'context', 'tools', 'skills'])
+  })
+
+  it('joins what the prompt\'s request sent, above the prompt and the context logged with it, as the request leads with it', () => {
     const strip = { timestamp: at(867), file_path: 'System Prompt', content: 'x', hash: 'h' }
     const mcp = [{ startedAt: at(867), servers: [{ name: 'docs', status: 'connected' }] }]
     const turns = flatten([prompt('p', 787), att('b', 787, 'mcp_instructions_delta'), reply('r', 900)], { loop: [strip], mcp })
     const [row] = groupTurns(turns)
     expect(row.kind).toBe('system')
-    expect(row.turns.flatMap(t => t.blocks.map(b => b.type))).toEqual(['attachment', 'mcp', 'instruction'])
+    expect(row.turns.flatMap(t => t.blocks.map(b => b.type))).toEqual(['mcp', 'instruction', 'attachment'])
   })
 
   it('does the same for a later prompt', () => {
@@ -404,23 +411,29 @@ describe('systemGroups', () => {
   const long = 'x'.repeat(101) // what an attachment's body is read from
   const groups = blocks => systemGroups([{ blocks }])
 
-  it('sorts a row by what each thing is, in request order', () => {
+  it('folds a row by what each thing is, in the exact order Claude reads them, the MCP servers where their instructions come', () => {
     const found = groups([
-      att('environment', { dir: 'D:\\project', text: long }), att('output_style_instructions', { name: 'persona', text: long }), att('skill_listing', { content: 'x', skillCount: 11 }), att('agent_listing_delta', { addedTypes: ['a', 'b'] }), att('mcp_instructions_delta', { addedBlocks: ['x'], addedNames: ['a'] }),
       mcp,
-      strip('System Prompt'), strip('D:\\role.md', { name: 'D:\\role.md', memory_type: 'your role' }), strip('MEMORY', { name: 'MEMORY.md' }),
-      strip('System Tools', { count: 11 }), strip('MCP Tools', { count: 7 }), strip('Deferred Tools', { count: 3 }),
-      strip('Attribution'),
+      strip('System Prompt'), strip('System Tools', { count: 11 }), strip('MCP Tools', { count: 7 }),
+      strip('D:\\role.md', { name: 'D:\\role.md', memory_type: 'your role' }), strip('MEMORY', { name: 'MEMORY.md' }),
+      strip('Attribution'), strip('Deferred Tools', { count: 3 }),
+      att('environment', { dir: 'D:\\project', text: long }), att('output_style_instructions', { name: 'persona', text: long }), att('agent_listing_delta', { addedTypes: ['a', 'b'] }),
+      att('mcp_instructions_delta', { addedBlocks: ['x'], addedNames: ['a'] }), att('skill_listing', { content: 'x', skillCount: 11 }),
     ])
-    expect(found.map(g => [g.key, g.blocks.length])).toEqual([['prompt', 2], ['tools', 3], ['mcp', 2], ['memory', 2], ['skills', 1], ['agents', 1], ['context', 2]])
+    // the deferred tools, read between two session context reminders, split them
+    expect(found.map(g => [g.key, g.blocks.length])).toEqual([
+      ['prompt', 2], ['tools', 2], ['memory', 2], ['context', 1], ['tools', 1], ['context', 1], ['agents', 1], ['mcp', 2], ['skills', 1],
+    ])
     expect(found.map(g => g.title)).toEqual([
       'System Prompt (+ output style)',
-      'Tools: 11 system, 7 MCP, 3 deferred',
-      'MCP instructions',
+      'Tools: 11 system, 7 MCP',
       'Memory files: 2 files',
-      'Skills: 11 skills',
+      'Session context: attribution',
+      'Tools: 3 deferred',
+      'Session context: environment',
       'Agents: 2 agent types',
-      'Session context: environment, attribution',
+      'MCP instructions',
+      'Skills: 11 skills',
     ])
   })
 
@@ -911,11 +924,11 @@ describe('groupTurns — the instruction block', () => {
 
   it('leads each prompt\'s System row with the MCP servers its request had, though the request came after it', () => {
     const mcp = [{ startedAt: '2026-07-24T18:07:31.400Z', servers: [] }, { startedAt: '2026-07-24T18:08:31.400Z', servers: [] }]
-    // a SessionStart hook's output, logged ahead of the prompt, shares the row
+    // a SessionStart hook's output, logged ahead of the prompt, shares the row, after what the request leads with
     const context = { type: 'attachment', uuid: 'c1', timestamp: '2026-07-24T18:07:30.000Z', attachment: { type: 'hook_success', content: '' } }
     const groups = groupTurns(flatten([context, ...items], { mcp, loop: [instr('2026-07-24T18:07:31.400Z', 'System Prompt', 'system')] }))
     expect(groups.map(g => g.kind)).toEqual(['system', 'user', 'system', 'user'])
-    expect(groups[0].turns.map(t => t.uuid)).toEqual(['c1', 'mcp-2026-07-24T18:07:31.400Z', 'prompt-2026-07-24T18:07:31.400Z'])
+    expect(groups[0].turns.map(t => t.uuid)).toEqual(['mcp-2026-07-24T18:07:31.400Z', 'prompt-2026-07-24T18:07:31.400Z', 'c1'])
     expect(groups[2].turns[0].blocks).toEqual([{ type: 'mcp', turn: mcp[1] }])
   })
 

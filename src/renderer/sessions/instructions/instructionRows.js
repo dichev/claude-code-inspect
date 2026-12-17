@@ -93,33 +93,23 @@ export function listingOf({ block, view }) {
   return listing?.items?.length ? listing : null
 }
 
-// Memory files' types in the tree's order, the narrowest first, each as its section is named; any other after them
-const MEMORY_TYPES = { Local: 'Local', Project: 'Project', User: 'User', Auto: 'Auto memory' }
-const TYPE_ORDER   = Object.keys(MEMORY_TYPES)
-const typeRank     = type => TYPE_ORDER.includes(type) ? TYPE_ORDER.indexOf(type) : TYPE_ORDER.length
-
-// A type's standard files (CLAUDE.md, AGENTS.md, named bare, see claudeMarkers) ahead of the rest, as .claude/rules/*.md
-const standardFirst = docs => docs.toSorted((a, b) => isPathName(a) - isPathName(b))
-const isPathName    = d => /[\\/]/.test(d.name ?? d.label)
-
-// A tab's documents as the sections of its tree, [{ key, name, docs }]: an initial tab's under its name, its memory files by type, as
-// /context tells them apart, each `name`d without it, standard files first; its listings under none, each heading its own `items`; the user's prompts in order;
-// the other instructions by kind; a conversation tab's (see conversationTabs) as they are
+// A tab's documents as the sections of its tree, [{ key, name, docs }], each in the order Claude reads them: an initial tab's under its
+// name, its memory files by type, as /context tells them apart, each `name`d without it; its listings under none, each heading its own
+// `items`; the user's prompts; the other instructions under none; a conversation tab's (see conversationTabs) as they are
 export function sectionsOf({ key, name, entries, rows, docs }) {
   if (docs) return [{ key, name, docs }]
   if (key === 'prompts') return [{ key, name, docs: rows.map(promptDoc) }]
-  const keyed = (key, list) => list.map((e, i) => ({ ...e, key: `${key}${i}` }))
-  if (rows) return byKind(kindEntries(rows)).map(k => ({ key: k.key, name: k.name, docs: keyed(k.key, k.entries) }))
-  const own = keyed(key, entries).map(d => ({ ...d, items: listingOf(d)?.items }))
+  const keyed = list => list.map((e, i) => ({ ...e, key: `${key}${i}` }))
+  if (rows) return [{ key, docs: keyed(kindEntries(rows)) }]
+  const own = keyed(entries).map(d => ({ ...d, items: listingOf(d)?.items }))
   if (own.some(d => d.items)) return [{ key, docs: own }]
   if (key !== 'memory') return [{ key, name, docs: own }]
   const types = Object.groupBy(own.map(d => ({ ...d, name: d.block.it?.name })), d => d.block.it?.memory_type || name)
-  return Object.entries(types).sort(([a], [b]) => typeRank(a) - typeRank(b))
-    .map(([type, docs]) => ({ key: type, name: MEMORY_TYPES[type] ?? type, docs: standardFirst(docs) }))
+  return Object.entries(types).map(([type, docs]) => ({ key: type, name: type === 'Auto' ? 'Auto memory' : type, docs }))
 }
 
-// A prompt's row as a document titled by the prompt, what it attached among its `parts`
+// A prompt's row as a document titled by the prompt, what it attached among its `parts`, after it, as Claude reads them
 function promptDoc(row) {
-  const parts = kindEntries([row])
-  return { ...parts[0], key: row.at, divider: row.divider, parts, tokens: parts.reduce((n, e) => n + e.tokens, 0) } // the prompt leads (see byKind)
+  const parts = kindEntries([row]).toSorted((a, b) => (a.kind !== 'prompts') - (b.kind !== 'prompts'))
+  return { ...parts[0], key: row.at, divider: row.divider, parts, tokens: parts.reduce((n, e) => n + e.tokens, 0) }
 }
