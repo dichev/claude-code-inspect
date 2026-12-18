@@ -195,10 +195,13 @@
   }
 }
 
-/* What the session is about, under the tabs while none is picked: the user's first prompt whole, and its title at the right of its header */
+/* What the session is about, under the tabs while none is picked: the user's first prompt whole, headed by its title and, at the right, its size */
 .instructions-about {
-  & .msg-header { flex-wrap: nowrap; }
-  & .instructions-title { flex: none; max-width: 70%; margin-left: auto; overflow: hidden; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; } /* in the time's type, as a row's */
+  & .msg-header { flex-wrap: nowrap; align-items: baseline; } /* its texts differ in font and size */
+  & .msg-icon { align-self: center; }
+  & :is(.msg-author, .instruction-tokens) { flex: none; }
+  & .instruction-tokens { font-family: var(--font-mono), monospace; font-size: calc(10.5px * var(--font-scale, 1)); }
+  & .instructions-title { overflow: hidden; font-weight: 700; white-space: nowrap; text-overflow: ellipsis; } /* in the time's type, as a row's */
 }
 
 /* The app's 5px thumb, held off the box's edge and rounded corners */
@@ -253,8 +256,8 @@
     /* The document shown, or the item last scrolled to (picked again, it scrolls back to it) */
     &[aria-current] { background: var(--bg-message); color: var(--accent); }
   }
-  /* A section's title over its documents, or a listing's over its items: never tinted, only what's under it is picked; it stays at the
-     top while that scrolls */
+  /* A section's title over its documents, or a listing's over its items: tinted only where it's the later listing shown, no item of
+     it picked; it stays at the top while what's under it scrolls */
   & .tree-section-head {
     position: sticky;
     top: 0;

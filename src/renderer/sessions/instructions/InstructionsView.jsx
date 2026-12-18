@@ -14,6 +14,8 @@ import { mcpName } from '../view/connectors.js'
 import PathLabel from '../../ui/PathLabel.jsx'
 import Markdown from '../../ui/Markdown.jsx'
 import { fmtCompact } from '../../utils/formatting.js'
+import { countTokens } from '../../../shared/tokenizer/claudeTokenizer.js'
+import { useLocalStorage } from '../../utils/useLocalStorage.js'
 import { useMouseFontScale } from '../../utils/useMouse.js'
 import './InstructionsView.css'
 
@@ -22,27 +24,28 @@ import './InstructionsView.css'
 // bar of what the context holding the `mark` keeps of them and a tab of the user's prompts and one of each other group; and
 // everything else in that `context` (see contextHolding), a bar of all that fills it and a tab of each kind of the conversation.
 // A `mark` past the start, while a start tab shows, switches to the first later tab. A document's path inside `dir` (the session's)
-// shows relative to it. The initial side opens on what the session is `about` in their place, no tab picked: its title and first prompt
+// shows relative to it. The initial side opens on what the session is `about` in their place, no tab picked: its title and first prompt.
+// The side and tab picked stay so in the next session, one without that tab showing the side's first view
 export default function InstructionsView({ items, turns, dir, context, about, mark = null, onMark }) {
-  const groups           = groupTurns(turns)
-  const end              = contextHeld(turns)
-  const rows             = instructionRows(turns, groups, end)
-  const { start, later } = instructionSides(rows)
-  const talk             = conversationTabs(turns, groups, end)
-  const [tab, setTab]    = useState(null) // null: none, what the session is about shown under the initial side's bar
-  const [seen, setSeen]  = useState(mark)
-  const [scale, zoomRef] = useMouseFontScale('font-scale.instructions')
+  const groups              = groupTurns(turns)
+  const end                 = contextHeld(turns)
+  const rows                = instructionRows(turns, groups, end)
+  const { start, later }    = instructionSides(rows)
+  const talk                = conversationTabs(turns, groups, end)
+  const [picked, setPicked] = useLocalStorage('session.instructions-tab', { side: 'initial', tab: null }) // tab null: the side's first view
+  const [seen, setSeen]     = useState(mark)
+  const [scale, zoomRef]    = useMouseFontScale('font-scale.instructions')
   const sides  = [{ key: 'initial', tabs: start }, { key: 'later', tabs: later }, { key: 'rest', tabs: [...talk, UNSPLIT] }] // a bar's share of a side whole has its key
-  const tabs   = sides.flatMap(s => s.tabs)
-  const intro  = Boolean(start.length && (about.title || about.prompt)) // what the session is about, the initial side's first view
-  const opens  = key => { const s = sides.find(s => s.key === key); return !s ? key : s === sides[0] && intro ? null : s.tabs[0].key } // a tab, or a side's first view
-  const shown  = tabs.find(t => t.key === tab) ?? (intro ? null : tabs[0])
-  const side   = shown ? sides.find(s => s.tabs.includes(shown)) : sides[0]
+  const filled = sides.filter(s => s.tabs.length)
+  const side   = filled.find(s => s.key === picked.side) ?? filled[0]
+  const intro  = Boolean(side === sides[0] && (about.title || about.prompt)) // what the session is about, the initial side's first view
+  const shown  = side.tabs.find(t => t.key === picked.tab) ?? (intro ? null : side.tabs[0])
+  const pick   = key => setPicked(sides.some(s => s.key === key) ? { side: key, tab: null } : { side: side.key, tab: key }) // a side, or a tab of the one shown
   const marked = mark == null ? -1 : rowIndex(groups, mark)
   const at     = marked < 0 ? groups.length - 1 : marked // the conversation row whose context shows, the end's where none is marked
   if (seen !== mark) {
     setSeen(mark)
-    if (marked >= 0 && side.key === 'initial' && later.length && marked >= later[0].rows[0].index) setTab(later[0].key)
+    if (marked >= 0 && side.key === 'initial' && later.length && marked >= later[0].rows[0].index) pick('later')
   }
   const point    = side.key !== 'initial' && (context.point.turns === turns ? end : contextHeld(context.point.turns)) // the initial side's bar is its own tabs
   const held     = point ? heldTokens(rows, point) : {}
@@ -58,15 +61,15 @@ export default function InstructionsView({ items, turns, dir, context, about, ma
       <OldCliNotice items={items} />
       <section className="instructions-top">
         <div className="instructions-sides" role="tablist">
-          {sides.filter(s => s.tabs.length).map(s => (
-            <button key={s.key} type="button" role="tab" aria-selected={s === side} onClick={() => s !== side && setTab(opens(s.key))}>{SIDES[s.key]}</button>
+          {filled.map(s => (
+            <button key={s.key} type="button" role="tab" aria-selected={s === side} onClick={() => s !== side && pick(s.key)}>{SIDES[s.key]}</button>
           ))}
           {side.key === 'initial' ? <span><ApproxValue tokens={sum(parts)} /></span>
             : side.key === 'later' ? <span><ApproxValue tokens={sum(kept)} /> in context{atMark}</span>
             : <span>context {context.rough && '~ '}{fmtCompact(context.point.size)} of {limit} tokens{atMark}</span>}
         </div>
-        <ContextBar parts={parts} tabs={side.tabs} shown={shown?.key} onPick={key => setTab(opens(key))} />
-        <Tabs tabs={side.tabs} about={side === sides[0] && intro && about} shown={shown} onPick={setTab} />
+        <ContextBar parts={parts} tabs={side.tabs} shown={shown?.key} onPick={pick} />
+        <Tabs tabs={side.tabs} about={intro && about} shown={shown} onPick={pick} />
         {!shown ? <About {...about} />
           : sections ? <Documents key={shown.key} sections={sections} dir={dir} at={at} onMark={side.key === 'initial' ? undefined : onMark} />
           : <Unsplit tokens={parts.find(p => p.key === UNSPLIT.key).tokens} thinking={encryptedThinking(point)} continuesFrom={context.continuesFrom} />}
@@ -77,8 +80,8 @@ export default function InstructionsView({ items, turns, dir, context, about, ma
 
 const SIDES = { initial: 'Initial instructions', later: 'Later instructions', rest: 'Everything else' }
 
-// The session's first prompt whole, as the conversation shows the user's (its You row's look), an agent's told apart, and its title,
-// where it has one, at the right
+// The session's first prompt whole, as the conversation shows the user's (its You row's look), an agent's told apart, beside
+// it the session's title, where it has one, and at the right its size
 function About({ title, prompt, byAgent }) {
   if (!title && !prompt) return null
   const [Icon, author] = byAgent ? [Bot, 'Initial prompt'] : [Terminal, 'Your initial prompt']
@@ -87,6 +90,7 @@ function About({ title, prompt, byAgent }) {
       <div className="msg-header">
         {prompt && <><Icon className="msg-icon" /><span className="msg-author">{author}</span></>}
         {title && <span className="instructions-title msg-time" data-tooltip-content={title} data-tip-if-truncated>{title}</span>}
+        <ApproxTokens tokens={countTokens(prompt)} />
       </div>
       {prompt && <Markdown className="block-text you-box" text={prompt.trim()} autoFence />}
     </header>
@@ -166,6 +170,7 @@ function Documents({ sections, dir, at, onMark }) {
   const latest = onMark && docs.reduce((last, d) => d.index <= at && d.index >= (last?.index ?? -1) ? d : last, null)
   const holds  = !onMark || picked?.index === at // a pick holds while its row stays marked
   const doc    = (holds && docs.find(d => d.key === picked?.key)) || latest || docs[0]
+  const item   = picked?.key === doc.key ? picked.item : null // a tool defined anew is in several documents
   const pick   = (d, item = null) => {
     setPicked({ key: d.key, index: d.index, item })
     onMark?.(d.at)
@@ -174,15 +179,15 @@ function Documents({ sections, dir, at, onMark }) {
   const row    = d => (
     <div key={d.key}>
       {d.divider && <div className="tree-divider" data-tooltip-content={d.divider} data-tip-if-truncated>{d.divider}</div>}
-      <button type="button" className={[d.items && 'tree-section-head', d.dim && 'dim'].filter(Boolean).join(' ') || undefined} aria-current={(!d.items && d === doc) || undefined} onClick={() => pick(d)}>
+      <button type="button" className={[d.items && 'tree-section-head', d.dim && 'dim'].filter(Boolean).join(' ') || undefined} aria-current={(d === doc && (!d.items || (onMark && item == null))) || undefined} onClick={() => pick(d)}>
         {onMark && <time>{format(d.ts, 'HH:mm')}</time>}
         <TreeLabel name={d.name ?? d.label} note={d.note} file={d.block?.it?.file_path} dir={dir} />
         <ApproxTokens tokens={d.tokens} />
       </button>
       {d.items && (
         <div className="tree-items">
-          {d.items.map(item => (
-            <button key={item.name} type="button" aria-current={(d === doc && item.name === picked?.item) || undefined} onClick={() => pick(d, item.name)}>{item.label ?? item.name}</button>
+          {d.items.map(({ name, label }) => (
+            <button key={name} type="button" aria-current={(d === doc && name === item) || undefined} onClick={() => pick(d, name)}>{label ?? name}</button>
           ))}
         </div>
       )}

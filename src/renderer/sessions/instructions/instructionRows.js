@@ -104,15 +104,14 @@ export function listingOf({ block, view }) {
 }
 
 // A tab's documents as the sections of its tree, [{ key, name, docs }], each in the order Claude reads them: an initial tab's under its
-// name, its memory files by type, as /context tells them apart, each `name`d without it; its listings under none, each heading its own
-// `items`; the user's prompts; the other instructions under none; a conversation tab's (see conversationTabs) as they are
+// name, its memory files by type, as /context tells them apart, each `name`d without it; its listings under none; the user's prompts;
+// the other later instructions under none; a conversation tab's (see conversationTabs) as they are. A listing heads its own `items`
 export function sectionsOf({ key, name, entries, rows, docs }) {
   if (docs) return [{ key, name, docs }]
   if (key === 'prompts') return [{ key, name, docs: rows.map(promptDoc) }]
   const keyed = list => list.map((e, i) => ({ ...e, key: `${key}${i}` }))
-  if (rows) return [{ key, docs: keyed(kindEntries(rows)) }]
-  const own = keyed(entries).map(d => ({ ...d, items: listingOf(d)?.items }))
-  if (own.some(d => d.items)) return [{ key, docs: own }]
+  const own = keyed(entries ?? kindEntries(rows)).map(d => ({ ...d, items: listingOf(d)?.items }))
+  if (rows || own.some(d => d.items)) return [{ key, docs: own }]
   if (key !== 'memory') return [{ key, name, docs: own }]
   const types = Object.groupBy(own.map(d => ({ ...d, name: d.block.it?.name })), d => d.block.it?.memory_type || name)
   return Object.entries(types).map(([type, docs]) => ({ key: type, name: type === 'Auto' ? 'Auto memory' : type, docs }))

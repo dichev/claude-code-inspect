@@ -219,4 +219,11 @@ describe('instructionRows', () => {
     expect(start.map(read)).toEqual([[['User', ['a.md']], ['Project', ['/p/.claude/rules/r.md', 'b.md']]], [[undefined, [['dataviz']]]]])
     expect(read(tab(later, 'later-messages'))).toEqual([[undefined, ['messages']]])
   })
+
+  it('lists the tools of each later load under it', () => {
+    const load = (n, ...names) => ({ ...strip('MCP Tools'), hash: `load${n}`, timestamp: at(n), items: names.map(name => ({ name, content: name })) })
+    const { later } = instructionSides(instructionRows(flatten([user('p1', 1), reply('a1', 2), user('p2', 3), reply('a2', 4)], { loop: [{ ...strip('System Prompt'), timestamp: at(1) }, load(2, 'mcp__pw__click', 'mcp__pw__type'), load(4, 'mcp__docs__read')] })))
+    const [{ docs }] = sectionsOf(tab(later, 'later-mcp'))
+    expect(docs.map(d => d.items.map(i => i.name))).toEqual([['mcp__pw__click', 'mcp__pw__type'], ['mcp__docs__read']])
+  })
 })
