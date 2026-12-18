@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import JsonView from '@uiw/react-json-view'
 import { vscodeTheme } from '@uiw/react-json-view/vscode'
 import LazyMount from '../../ui/LazyMount.jsx'
@@ -33,10 +32,9 @@ function labelFor(entry) {
   return sub ? `${type}:${sub}` : type
 }
 
-export default function JsonlView({ items, expandAll = null }) {
-  const [query, setQuery] = useState('')
-  const [scale, bodyRef]  = useMouseFontScale('font-scale.jsonl')
-  const findOpen          = useFindActive()
+export default function JsonlView({ items, expandAll = null, query, onQuery }) {
+  const [scale, bodyRef] = useMouseFontScale('font-scale.jsonl')
+  const findOpen         = useFindActive()
 
   const scrollTo = i => {
     const el = bodyRef.current?.querySelector(`[data-entry="${i}"]`)
@@ -54,7 +52,7 @@ export default function JsonlView({ items, expandAll = null }) {
   return (
     <div className="jsonl-viewer">
       <div className="jsonl-viewer-toolbar">
-        <input className={`jsonl-viewer-search${q ? ' filter-active' : ''}`} type="search" placeholder="Filter…" onInput={e => setQuery(e.target.value)} />
+        <input className={`jsonl-viewer-search${q ? ' filter-active' : ''}`} type="search" placeholder="Filter…" defaultValue={query} onInput={e => onQuery(e.target.value)} />
       </div>
       <div className="jsonl-viewer-content">
         {entries.length > 0 && (

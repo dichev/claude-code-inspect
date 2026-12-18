@@ -38,7 +38,40 @@ function SweptNotice({ settings }) {
 // A session that sent no prompt opens with the command it ran (/usage), as typed
 const typedCommand = text => { const c = parseCommand(text); return c && commandLine(c) }
 
-const NOT_READ = { items: null, openingPrompt: null, instructions: {}, requestLog: null, debugLog: null }
+const NOT_READ  = { key: null, meta: null, items: null, openingPrompt: null, instructions: {}, requestLog: null, debugLog: null, error: null }
+const SLOW_READ = 300 // ms the last session stays in the pane before the next one shows as loading
+
+// The session to show, with its read and the turns in it: the one picked, or the last one until that is read, so a switch doesn't flash
+// an empty pane
+function useShown({ meta, date, granularity }) {
+  const [shown, setShown] = useState(NOT_READ)
+  const filePath = meta?.filePath // not the session id, which can cover several transcripts
+  const fileSize = meta?.fileSize
+  const key      = `${filePath}|${date}|${granularity}` // what the read (and so an agent answer) covers
+  const picked   = { key, meta, date, granularity }
+  if (!meta && shown !== NOT_READ) setShown(NOT_READ) // nothing to hold until the next pick is read
+  if (meta && shown.key === key && shown.meta !== meta) setShown({ ...shown, ...picked })
+
+  // Re-read the whole session whenever it grows: rows are keyed by turn uuid, so
+  // replacing `items` wholesale keeps the expanded/collapsed state of existing rows.
+  useEffect(() => {
+    if (!filePath) return
+    let cancelled = false
+    const opened = s => s.key === key ? s : { ...NOT_READ, key }
+    const land   = patch => { if (!cancelled) setShown(s => ({ ...opened(s), ...patch })) }
+    const slow   = setTimeout(() => setShown(opened), SLOW_READ)
+    window.api.readSession(filePath, date || null, granularity).then(
+      res => res && land({ ...res, instructions: res.instructions || {}, error: null }),
+      error => land({ error }),
+    )
+    return () => { cancelled = true; clearTimeout(slow) }
+  }, [key, filePath, date, granularity, fileSize])
+
+  const view = shown.meta ? shown : { ...NOT_READ, ...picked }
+  const { items, instructions } = view
+  const turns = items ? flatten(items, instructions) : [] // here, not in Session, where the compiler can't memoize it
+  return { ...view, turns }
+}
 
 // Re-applies a jump as the conversation's height changes, until it holds for a moment or the user scrolls, then calls `done`: a jump
 // into the middle holds by scroll anchoring, but the end doesn't, as rows and their markdown keep mounting in view. Returns what stops it
@@ -89,49 +122,27 @@ const TABS = [
   { key: 'requests', label: 'API Requests', icon: ArrowLeftRight },
 ]
 
-export default function Session({ meta, missing, date, granularity = 'day', onShowPeriodOf }) {
-  const [read, setRead]                 = useState(NOT_READ)
-  const [error, setError]               = useState(null)
+export default function Session({ missing, onShowPeriodOf, ...picked }) {
+  const shown                           = useShown(picked)
   const [mode, setMode]                 = useLocalStorage('session.view-mode', 'instructions')
   const [expandAll, setExpandAll]       = useState(null)
   const [filter, setFilter]             = useState([])
+  const [query, setQuery]               = useState('') // the Raw Logs' filter
   const [at, setAt]                     = useState(null) // the conversation row the context is shown at (see contextAt): its first turn's uuid, null for the end
   const paneRef                         = useRef(null)
   const stopJump                        = useRef(null) // stops the jump still settling, for the next one; null when none is
   const frame                           = useRef(0)
   const opened                          = useRef(null) // the view the conversation was last opened at the end of
-  const filePath = meta?.filePath // not the session id, which can cover several transcripts
-  const fileSize = meta?.fileSize
-  const desktop  = meta?.entrypoint === 'claude-desktop' // the capture proxy can't reach desktop sessions yet (see ProxySwitch)
-  const { items, openingPrompt, instructions, requestLog, debugLog } = read
-  const turns = items ? flatten(items, instructions) : []
-  const viewKey = `${filePath}|${date}|${granularity}` // what the read (and so an agent answer) covers
-  const agent = useAgent(viewKey, meta, read)
+  const { key: viewKey, meta, date, granularity, items, turns, openingPrompt, instructions, requestLog, debugLog, error } = shown
+  const { filePath, fileSize } = meta ?? {}
+  const desktop = meta?.entrypoint === 'claude-desktop' // the capture proxy can't reach desktop sessions yet (see ProxySwitch)
+  const agent = useAgent(viewKey, meta, shown)
 
-  // Clear only when the session identity changes — live growth (fileSize) swaps
-  // the content in place below, without flashing the loading state.
-  const [readKey, setReadKey] = useState(viewKey)
-  if (readKey !== viewKey) {
-    setReadKey(viewKey)
-    setRead(NOT_READ)
-    setError(null)
+  const [seenKey, setSeenKey] = useState(viewKey)
+  if (seenKey !== viewKey) {
+    setSeenKey(viewKey)
     setAt(null) // a view opens at the context now, also coming back to one
   }
-
-  // Re-read the whole session whenever it grows: rows are keyed by turn uuid, so
-  // replacing `items` wholesale keeps the expanded/collapsed state of existing rows.
-  useEffect(() => {
-    if (!filePath) return
-    let cancelled = false
-    window.api.readSession(filePath, date || null, granularity).then(res => {
-      if (cancelled || !res) return
-      setRead({ ...res, instructions: res.instructions || {} })
-      setError(null)
-    }, err => {
-      if (!cancelled) setError(err)
-    })
-    return () => { cancelled = true }
-  }, [filePath, date, granularity, fileSize])
 
   // A scroll of ours, not tracked as reading
   const scrollTo = (pane, to) => {
@@ -205,8 +216,9 @@ export default function Session({ meta, missing, date, granularity = 'day', onSh
                     {mode !== 'instructions' && <Toggle checked={!!expandAll} onChange={setExpandAll} label={mode === 'conversation' ? 'Expand all' : 'Full text'} />}
                   </div>
                 </div>
+                {/* keyed: each tab and session a pane of its own, at its own scroll */}
                 {mode === 'conversation' ? (
-                  <div ref={paneRef} className="view-tab-pane-content" onScroll={track}>
+                  <div key={`conversation|${viewKey}`} ref={paneRef} className="view-tab-pane-content" onScroll={track}>
                     {items ? <ConversationView
                                items={items} turns={turns} filePath={meta.parentFilePath ?? meta.filePath} expandAll={expandAll} filter={filter}
                                continuesFrom={meta.continuesFrom} continuesTo={meta.continuesTo} forkedFrom={meta.forkedFrom} forkedAt={meta.forkedAt}
@@ -215,7 +227,7 @@ export default function Session({ meta, missing, date, granularity = 'day', onSh
                            : loading}
                   </div>
                 ) : mode === 'instructions' ? (
-                  <div key="instructions" className="view-tab-pane-content">{/* keyed: not the conversation's pane, scrolled to its end */}
+                  <div key={`instructions|${viewKey}`} className="view-tab-pane-content">
                     {items ? (
                       <InstructionsView
                         items={items} turns={turns} dir={meta.project} mark={at} onMark={setAt}
@@ -225,7 +237,7 @@ export default function Session({ meta, missing, date, granularity = 'day', onSh
                     ) : loading}
                   </div>
                 ) : mode === 'jsonl' ? (
-                  (!items && loadError) || <JsonlView items={items} expandAll={expandAll} />
+                  (!items && loadError) || <JsonlView key={viewKey} items={items} expandAll={expandAll} query={query} onQuery={setQuery} />
                 ) : (
                   <RequestsView
                     filePath={filePath} items={items} date={date} granularity={granularity} fileSize={fileSize} desktop={desktop} expandAll={expandAll}
