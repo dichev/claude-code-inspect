@@ -69,6 +69,23 @@ describe.each([['EventFileWatcher', EventFileWatcher], ['IntervalFileWatcher', I
     await waitFor('change', rel)
   })
 
+  it('follows a folder moved in, renamed and moved out', async () => {
+    const outside = fs.mkdtempSync(path.join(os.tmpdir(), 'file-watch-outside-'))
+    try {
+      fs.mkdirSync(path.join(outside, 'proj', 'sub'), { recursive: true })
+      fs.writeFileSync(path.join(outside, 'proj', 'sub', 'a.jsonl'), '{}\n')
+      fs.renameSync(path.join(outside, 'proj'), path.join(root, 'proj'))
+      await waitFor('change', path.join('proj', 'sub', 'a.jsonl'))
+      fs.renameSync(path.join(root, 'proj'), path.join(root, 'renamed'))
+      await waitFor('unlink', path.join('proj', 'sub', 'a.jsonl'))
+      await waitFor('change', path.join('renamed', 'sub', 'a.jsonl'))
+      fs.renameSync(path.join(root, 'renamed'), path.join(outside, 'proj'))
+      await waitFor('unlink', path.join('renamed', 'sub', 'a.jsonl'))
+    } finally {
+      fs.rmSync(outside, { recursive: true, force: true })
+    }
+  })
+
   it('ignores paths the filter rejects', async () => {
     fs.writeFileSync(path.join(root, 'notes.txt'), 'x')
     fs.writeFileSync(path.join(root, 'd.jsonl'), '{}\n')

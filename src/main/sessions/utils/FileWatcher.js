@@ -50,9 +50,11 @@ export class EventFileWatcher {
   // Throws if the OS refuses the watch, e.g. on \\wsl.localhost\...
   constructor(root, opts) {
     this.#opts = { settleMs: 100, ...opts }
-    this.#handle = fs.watch(root, { recursive: true }, (_type, name) => {
+    this.#handle = fs.watch(root, { recursive: true }, (type, name) => {
       if (!name) return this.#opts.onDrop() // @windows no name = buffer overflow, events were lost
-      if (this.#opts.filter(name)) this.#settle(path.join(root, name))
+      const filePath = path.join(root, name)
+      if (this.#opts.filter(name)) this.#settle(filePath)
+      else if (type === 'rename') this.#checkFolder(filePath)
     })
     this.#handle.on('error', err => { // Node has already closed the handle
       this.close()
@@ -71,6 +73,17 @@ export class EventFileWatcher {
       if (!stat) onUnlink(filePath)
       else if (stat.isFile()) onChange(filePath, stat)
     }, settleMs))
+  }
+
+  // A folder moved or renamed fires one event for itself and none for the files in it
+  async #checkFolder(dir) {
+    const { filter, baseline } = this.#opts
+    const found = await listFiles(dir, filter).catch(() => []) // gone, or not a folder
+    if (this.#closed) return
+    const known = [...baseline()?.keys() ?? []].filter(fp => fp.startsWith(dir + path.sep))
+    for (const fp of new Set([...found, ...known])) {
+      this.#settle(fp)
+    }
   }
 
   close() {
