@@ -21,11 +21,12 @@ describe('prod build (out/)', () => {
   const read = file => fs.readFileSync(join(ROOT, 'out', file), 'utf8')
 
   it('compiles debug.js out entirely', () => {
-    expect(fs.readdirSync(join(ROOT, 'out/main'))).toEqual(['main.js']) // no code-split debug chunk either
-    const main = read('main/main.js')
-    expect(main).toContain('whenReady') // sanity: a real bundle, not vacuously empty
-    for (const marker of ['debug.js', 'remote-debugging-port', '9333', 'electron-devtools-installer']) {
-      expect(main).not.toContain(marker) // strings that exist only in src/main/debug.js
+    expect(read('main/main.js')).toContain('whenReady') // sanity: a real bundle, not vacuously empty
+    for (const file of fs.readdirSync(join(ROOT, 'out/main'))) { // the chunks too, as it could be split into its own
+      const code = read(`main/${file}`)
+      for (const marker of ['debug.js', 'remote-debugging-port', '9333', 'electron-devtools-installer']) {
+        expect(code, file).not.toContain(marker) // strings that exist only in src/main/debug.js
+      }
     }
   })
 
@@ -77,6 +78,9 @@ describe('npm package (tarball)', () => {
   it('ships a publishable manifest, every files entry, and no sources', () => {
     expect(pkg.private).toBeUndefined()
     expect(pkg.dependencies.electron).toBeDefined() // devDependencies are not installed by npx
+    for (const [name, version] of Object.entries(pkg.dependencies)) {
+      expect(version, `${name} must be an exact version, as npm ignores our lock on a user's computer`).toMatch(/^\d+\.\d+\.\d+$/)
+    }
     expect(shipped).toContain(pkg.main)
     expect(shipped).toContain(pkg.bin['claude-code-inspect'])
     for (const entry of pkg.files) { // npm pack silently skips an entry gone stale after a rename/delete

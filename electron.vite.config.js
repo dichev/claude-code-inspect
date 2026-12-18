@@ -59,7 +59,8 @@ export default defineConfig({
           index: resolve('src/renderer/index.html')
         },
         output: { // Split deps into a shared vendors.js/css
-          codeSplitting: { groups: [{ name: 'vendors', test: /node_modules/ }] }
+          codeSplitting: { groups: [{ name: 'vendors', test: /node_modules/ }] },
+          assetFileNames: ({ names }) => /\.woff2?$/.test(names[0]) ? 'assets/fonts/[name]-[hash][extname]' : 'assets/[name]-[hash][extname]'
         }
       }
     },

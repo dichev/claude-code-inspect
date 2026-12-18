@@ -116,6 +116,7 @@ Running the dev app:
 
 ## Code Conventions
 
+- In `package.json`, `dependencies` holds only what the installed app loads from `node_modules`, at exact versions: npm ignores our lock on a user's computer and would download newer ones we haven't tried. Everything else is bundled by the build and goes in `devDependencies`
 - **Backend (`src/main/`) is OOP** — every service/module is a class
 - **Frontend (`src/renderer/`) is functional** — function components, hooks for state, shared logic in custom hooks
 - The React Compiler (the plugin's Rust port) memoizes the renderer — don't add `memo`/`useMemo`/`useCallback` by hand, except `memo` on a component rendered in a list's loop (the compiler doesn't cache per item)
