@@ -1,6 +1,6 @@
 {
   "name": "claude-code-inspect",
-  "version": "1.14.1",
+  "version": "1.14.2",
   "type": "module",
   "description": "Claude Code Inspect - a desktop tool to explore local Claude Code CLI and SDK sessions on a timeline: conversations, token usage and cost, system prompts, and raw API traffic.",
   "license": "MIT",
