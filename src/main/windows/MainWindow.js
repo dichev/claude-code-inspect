@@ -4,6 +4,7 @@ import windowStateKeeper from 'electron-window-state'
 import contextMenu from 'electron-context-menu'
 import { FindOverlay } from 'electron-find-overlay'
 import { lockNavigation } from '../utils.js'
+import { icon } from '../assets/appIcon.js'
 
 const DEV_URL = process.env.ELECTRON_RENDERER_URL
 
@@ -22,6 +23,7 @@ export class MainWindow {
       width: state.width,
       height: state.height,
       backgroundColor: '#0b0d12',
+      icon, // @windows @linux the window's and the taskbar's; @macOS ignored, the Dock's is set in main.js
       autoHideMenuBar: true,
       title: `Claude Code Inspect v${app.getVersion()}`,
       webPreferences: {

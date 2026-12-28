@@ -58,7 +58,7 @@ export class AppTray {
   }
 }
 
-// Drawn here, as the app has no icon file and the main bundle ships as a single one. Grey reads on a dark and on a light
+// Drawn here, not the app's icon.png: a tray wants a flat 16px mark. Grey reads on a dark and on a light
 // taskbar, and is the same bytes in either channel order
 function icon() {
   const BARS  = [[1, 1, 9], [5, 6, 10], [3, 11, 8]] // a timeline's bars on a 16px grid: x, y, width, each 3px tall
