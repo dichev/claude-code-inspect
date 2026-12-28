@@ -1,6 +1,6 @@
 import './legacy/moveDataDir.js' // first, before anything reads the data dir
 import { app } from 'electron'
-import { DeepLink, findTarget } from './services/DeepLink.js'
+import { DeepLink, findTarget, SCHEME } from './services/DeepLink.js'
 import { Application } from './Application.js'
 import { updater } from './updater.js'
 import { LAUNCH_MODE, LAUNCH_MODES } from './paths.js'
@@ -16,7 +16,7 @@ if (isFirstInstance) {
   let application = null
   let deepLink = null
   optional('deep links', () => deepLink = new DeepLink().activate())
-  updater.createShortcuts({ appId: 'com.dichev.claude-code-inspect', name: 'Claude Code Inspect', description: 'Browse your local Claude Code sessions' }) // never throws
+  updater.createShortcuts({ appId: 'com.dichev.claude-code-inspect', name: 'Claude Code Inspect', description: 'Browse your local Claude Code sessions', schemes: [SCHEME] }) // never throws
 
   app.whenReady().then(() => {
     // An npx run is a tryout that mustn't be left running by surprise: it gets no tray, nor the choice of one
