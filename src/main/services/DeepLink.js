@@ -3,16 +3,16 @@
 //
 // @windows  registered on every launch (#register) — the link arrives in a second launch's argv
 //           reg delete "HKCU\Software\Classes\claude-code-inspect" /f   # unregister
-// @macOS    not registered — only an .app bundle can own a scheme, and npx runs bare Electron;
-//           the `open-url` handler is wired so a packaged bundle would work as is
-//           (not the macOS shortcut stub: its shell script would get the URL event, not Electron)
+// @macOS    declared by the app's own bundle (updater.js) and claimed from inside it (#register) — the link arrives
+//           as an `open-url` event; none under npx or dev, which run npm's bare Electron, and only a bundle owns a scheme
 
 import { EventEmitter } from 'node:events'
 import { app } from 'electron'
 import { LAUNCH_MODE, LAUNCH_MODES } from '../paths.js'
+import { updater } from '../updater.js'
 
 
-const SCHEME = 'claude-code-inspect'
+export const SCHEME = 'claude-code-inspect'
 
 export class DeepLink extends EventEmitter {
   #pending = null
@@ -45,11 +45,11 @@ export class DeepLink extends EventEmitter {
     else this.#pending = target
   }
 
-  // @windows Rewritten on every launch — idempotent, and the last launched checkout wins.
+  // Rewritten on every launch — idempotent, and the last launched install or checkout wins.
   #register() {
-    if (process.platform !== 'win32') return
     if (LAUNCH_MODE === LAUNCH_MODES.NPX_TEMP) return // an npx cache dir is deleted later — registering it leaves a dead handler
-    app.setAsDefaultProtocolClient(SCHEME, process.execPath, [app.getAppPath()])
+    if (process.platform === 'win32') app.setAsDefaultProtocolClient(SCHEME, process.execPath, [app.getAppPath()])
+    if (updater.inBundle) app.setAsDefaultProtocolClient(SCHEME) // @macOS on npm's Electron it would claim the links for Electron
   }
 }
 

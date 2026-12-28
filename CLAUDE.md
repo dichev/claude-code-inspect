@@ -38,6 +38,7 @@ Every `src/` folder is listed; files are left out. Not a hard constraint — res
 ├── legacy/claude-discover/         the old npm name's last release: a package that only launches this one (`npm publish` from its folder)
 ├── src/
 │   ├── main/                       main process: entry point, app wiring & menu (Application), path resolution
+│   │   ├── assets/                 the app's icon (macOS has its own) and the tray's, each an SVG with the images rendered from it; appIcon.js picks the platform's
 │   │   ├── config/                 the app's own config: ConfigFile (~/.claude-code-inspect/config.json) + pricing seed
 │   │   ├── legacy/                 moves over what the app left set up as claude-discover, its name until 1.14
 │   │   ├── mcp/                    the MCP server other Claude Code sessions read sessions through (tools/: one class each, its reply's template beside it as .md)

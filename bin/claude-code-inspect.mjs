@@ -5,6 +5,7 @@ import { spawn } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { access, constants } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
+import { launcher } from 'electron-update-from-npm/launcher'
 
 const appDir = fileURLToPath(new URL('..', import.meta.url))
 if (!existsSync(new URL('../out/main/main.js', import.meta.url))) {
@@ -43,5 +44,6 @@ See https://docs.npmjs.com/resolving-eacces-permissions-errors-when-installing-p
 
 const { default: electron } = await import('electron') // under plain node the electron package exports its binary path
 
-spawn(electron, [appDir, ...process.argv.slice(2)], { stdio: 'inherit' })
+// @macOS on the Electron of the app's own bundle, once it has one, so the Dock shows the app rather than Electron
+spawn(launcher(appDir, electron), [appDir, ...process.argv.slice(2)], { stdio: 'inherit' })
   .on('close', code => process.exit(code ?? 0))

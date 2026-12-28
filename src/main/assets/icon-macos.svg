@@ -1,0 +1,20 @@
+<!-- The app's icon on macOS: icon.svg's sheets on a background plate. icon-macos.png is this file rendered: sips -s format png icon-macos.svg -o icon-macos.png -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#161b26"/>
+      <stop offset="1" stop-color="#0b0d12"/>
+    </linearGradient>
+  </defs>
+  <!-- Fills the canvas: macOS fits an icon with its own background to its shape, and puts any other on a grey plate -->
+  <rect width="512" height="512" rx="94" fill="url(#background)"/>
+  <!-- Each sheet on a dark outline that keeps it apart from the one below -->
+  <g stroke-linejoin="round">
+    <polygon points="256,268 428,342 256,416 84,342" fill="#0b0d12" stroke="#0b0d12" stroke-width="50"/>
+    <polygon points="256,268 428,342 256,416 84,342" fill="#2a3242" stroke="#2a3242" stroke-width="26"/>
+    <polygon points="256,188 428,262 256,336 84,262" fill="#0b0d12" stroke="#0b0d12" stroke-width="50"/>
+    <polygon points="256,188 428,262 256,336 84,262" fill="#60a5fa" stroke="#60a5fa" stroke-width="26"/>
+    <polygon points="256,108 428,182 256,256 84,182" fill="#0b0d12" stroke="#0b0d12" stroke-width="50"/>
+    <polygon points="256,108 428,182 256,256 84,182" fill="#d97757" stroke="#d97757" stroke-width="26"/>
+  </g>
+</svg>

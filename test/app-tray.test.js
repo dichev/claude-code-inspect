@@ -4,11 +4,13 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const { saved, trays, hints } = vi.hoisted(() => ({ saved: {}, trays: [], hints: [] }))
 vi.mock('../src/main/config/ConfigFile.js', () => ({ config: { read: () => saved, save: data => Object.assign(saved, data) } }))
+// the icon's files are paths only the build makes real
+vi.mock('node:fs', () => ({ default: { readFileSync: () => Buffer.alloc(0) } }))
 vi.mock('electron', () => ({
   app: { on: vi.fn(), quit: vi.fn() },
   Menu: { buildFromTemplate: items => items },
   Notification: class { static isSupported() { return true } constructor(hint) { this.hint = hint } show() { hints.push(this.hint) } },
-  nativeImage: { createEmpty: () => ({ addRepresentation() {}, setTemplateImage() {} }) },
+  nativeImage: { createFromPath: () => ({ addRepresentation() {}, setTemplateImage() {} }) },
   Tray: class {
     handlers = {}
     constructor() { trays.push(this) }
@@ -52,11 +54,17 @@ describe('AppTray', () => {
   })
 
   it('shows or hides the window on a click of the icon, and only opens it from the menu', () => {
-    const { window } = launch()
-    trays[0].handlers.click()
-    expect(window.toggle).toHaveBeenCalledTimes(1)
-    trays[0].menu.find(item => item.label?.startsWith('Open')).click()
-    expect(window.focus).toHaveBeenCalledTimes(1)
+    const platform = Object.getOwnPropertyDescriptor(process, 'platform')
+    Object.defineProperty(process, 'platform', { value: 'win32', configurable: true }) // @macOS a click opens the menu, so it isn't listened for
+    try {
+      const { window } = launch()
+      trays[0].handlers.click()
+      expect(window.toggle).toHaveBeenCalledTimes(1)
+      trays[0].menu.find(item => item.label?.startsWith('Open')).click()
+      expect(window.focus).toHaveBeenCalledTimes(1)
+    } finally {
+      Object.defineProperty(process, 'platform', platform)
+    }
   })
 
   it('says it is still running on the first close only, on this launch and the next', () => {

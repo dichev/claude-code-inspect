@@ -1,0 +1,19 @@
+<!-- The app's icon: the layers behind a conversation, in the UI's colours (macOS has its own, icon-macos.svg). The gaps between the sheets are cut through,
+     to read on a dark and on a light taskbar. icon.png is this file rendered at 512px, on transparent -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="64 70 384 384" width="512" height="512">
+  <defs>
+    <mask id="below-middle" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#fff"/>
+      <polygon points="256,188 428,262 256,336 84,262" stroke="#000" stroke-width="50" stroke-linejoin="round"/>
+    </mask>
+    <mask id="below-top" maskUnits="userSpaceOnUse" x="0" y="0" width="512" height="512">
+      <rect width="512" height="512" fill="#fff"/>
+      <polygon points="256,108 428,182 256,256 84,182" stroke="#000" stroke-width="50" stroke-linejoin="round"/>
+    </mask>
+  </defs>
+  <g stroke-linejoin="round" stroke-width="26">
+    <polygon points="256,268 428,342 256,416 84,342" fill="#4b5873" stroke="#4b5873" mask="url(#below-middle)"/>
+    <polygon points="256,188 428,262 256,336 84,262" fill="#60a5fa" stroke="#60a5fa" mask="url(#below-top)"/>
+    <polygon points="256,108 428,182 256,256 84,182" fill="#d97757" stroke="#d97757"/>
+  </g>
+</svg>

@@ -19,19 +19,36 @@ describe.each([['EventFileWatcher', EventFileWatcher], ['IntervalFileWatcher', I
     return hit
   }, { timeout: 4000, interval: 20 })
 
-  beforeEach(() => {
+  beforeEach(async () => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'file-watch-'))
     events = []
     known = new Map() // the caller's stats, kept current through the events — what StatCache does in the app
+    const probe = path.join(root, 'probe.jsonl')
+    let watching = false
     watcher = new Watcher(root, {
       filter: p => p.endsWith('.jsonl'),
-      onChange: (p, stat) => { known.set(p, stat); events.push({ kind: 'change', path: p, size: stat.size }) },
-      onUnlink: p => { known.delete(p); events.push({ kind: 'unlink', path: p }) },
+      onChange: (p, stat) => {
+        if (p === probe) return void (watching = true)
+        known.set(p, stat)
+        events.push({ kind: 'change', path: p, size: stat.size })
+      },
+      onUnlink: p => {
+        if (p === probe) return
+        known.delete(p)
+        events.push({ kind: 'unlink', path: p })
+      },
       onDrop: () => events.push({ kind: 'drop' }),
       baseline: () => known,
       settleMs: 20,
       intervalMs: 30,
     })
+    // fs.watch says nothing of what's written before the OS has started it, a moment after it returns (longer on a busy machine),
+    // and has no event for that: a test starts once a probe file is reported, kept out of what it sees
+    await vi.waitFor(() => {
+      fs.writeFileSync(probe, '')
+      if (!watching) throw new Error('the watcher reports nothing yet')
+    }, { timeout: 4000, interval: 20 })
+    fs.rmSync(probe)
   })
 
   afterEach(() => {

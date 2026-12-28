@@ -1,10 +1,11 @@
 import './legacy/moveDataDir.js' // first, before anything reads the data dir
 import { app } from 'electron'
-import { DeepLink, findTarget } from './services/DeepLink.js'
+import { DeepLink, findTarget, SCHEME } from './services/DeepLink.js'
 import { Application } from './Application.js'
 import { updater } from './updater.js'
 import { LAUNCH_MODE, LAUNCH_MODES } from './paths.js'
 import { Legacy } from './legacy/Legacy.js'
+import { icon } from './assets/appIcon.js'
 
 if (import.meta.env.DEV) await import('./debug.js')  // note dev uses a separate userData profile
 
@@ -16,9 +17,10 @@ if (isFirstInstance) {
   let application = null
   let deepLink = null
   optional('deep links', () => deepLink = new DeepLink().activate())
-  updater.createShortcuts({ appId: 'com.dichev.claude-code-inspect', name: 'Claude Code Inspect', description: 'Browse your local Claude Code sessions' }) // never throws
+  updater.createShortcuts({ appId: 'com.dichev.claude-code-inspect', name: 'Claude Code Inspect', description: 'Browse your local Claude Code sessions', icon, schemes: [SCHEME] }) // never throws
 
   app.whenReady().then(() => {
+    if (!updater.inBundle) app.dock?.setIcon(icon) // @macOS on npm's Electron (npx, dev) the Dock would show Electron's; the app's bundle has its own
     // An npx run is a tryout that mustn't be left running by surprise: it gets no tray, nor the choice of one
     application = new Application({ deepLink, withTray: LAUNCH_MODE !== LAUNCH_MODES.NPX_TEMP })
     application.start()

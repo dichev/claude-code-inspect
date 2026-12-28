@@ -10,8 +10,10 @@ vi.mock('electron', () => ({ app: {
 } }))
 // stands in for LAUNCH_MODE, flipped per launch — a getter, so it reads this at call time, long
 // after the hoisted mock factory has run
-const paths = { ephemeral: false }
+const paths = { ephemeral: false, inBundle: false }
 vi.mock('../src/main/paths.js', () => ({ LAUNCH_MODES: { NPX_TEMP: 'npx-temp' }, get LAUNCH_MODE() { return paths.ephemeral ? 'npx-temp' : 'npm-start' } }))
+
+vi.mock('../src/main/updater.js', () => ({ updater: { get inBundle() { return paths.inBundle } } }))
 
 import { app } from 'electron'
 import { DeepLink, findTarget } from '../src/main/services/DeepLink.js'
@@ -20,9 +22,9 @@ const LINK = 'claude-code-inspect://session?id=abc123&date=2026-07-23'
 const TARGET = { id: 'abc123', date: '2026-07-23' }
 
 // a DeepLink activated in the first instance, launched as `electron.exe . <args>`
-function launch(args = [], { platform = 'win32', ephemeral = false } = {}) {
+function launch(args = [], { platform = 'win32', ephemeral = false, inBundle = false } = {}) {
   vi.clearAllMocks()
-  paths.ephemeral = ephemeral
+  Object.assign(paths, { ephemeral, inBundle })
   const [argv, plat] = [process.argv, Object.getOwnPropertyDescriptor(process, 'platform')]
   process.argv = ['electron.exe', '.', ...args]
   Object.defineProperty(process, 'platform', { value: platform, configurable: true })
@@ -117,8 +119,13 @@ describe('scheme registration', () => {
     expect(app.setAsDefaultProtocolClient).toHaveBeenCalledWith('claude-code-inspect', process.execPath, ['C:\\repo'])
   })
 
+  it('claims the scheme for the bundle the app runs from, which declares it', () => { // @macOS
+    launch([], { platform: 'darwin', inBundle: true })
+    expect(app.setAsDefaultProtocolClient).toHaveBeenCalledWith('claude-code-inspect')
+  })
+
   it.each([
-    ['other platforms register schemes their own way', { platform: 'darwin' }],
+    ["npm's bare Electron would take the links for itself", { platform: 'darwin' }],
     ['an npx cache dir would soon leave a dead handler', { ephemeral: true }],
   ])('skips it — %s', (_why, options) => {
     launch([], options)

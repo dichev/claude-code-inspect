@@ -1,0 +1,9 @@
+<!-- The tray's icon: the app icon's three sheets as a flat 16px mark, where icon.png is too detailed to shrink. Grey reads on a dark and on a light taskbar.
+     Rendered into tray.png (sips -s format png tray.svg -o tray.png) and, for sharp screens, tray@2x.png (the same with -z 32 32).
+     On Windows tray.ico: this file rendered at 16, 20, 24, 28, 32, 36, 40 and 48px, for displays scaled from 100% to 300% -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" fill="#909090">
+  <polygon points="8,1.3 15,4.5 8,7.7 1,4.5"/>
+  <!-- What shows of the sheets below: each is hidden a little past the edge of the one above -->
+  <polygon points="1,8 3.36,6.92 8,9.04 12.64,6.92 15,8 8,11.2"/>
+  <polygon points="1,11.5 3.36,10.42 8,12.54 12.64,10.42 15,11.5 8,14.7"/>
+</svg>

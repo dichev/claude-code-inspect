@@ -1,4 +1,8 @@
+import fs from 'node:fs'
 import { app, Menu, Notification, Tray, nativeImage } from 'electron'
+import tray from '../assets/tray.png?asset'
+import tray2x from '../assets/tray@2x.png?asset'
+import trayIco from '../assets/tray.ico?asset'
 import { config } from '../config/ConfigFile.js'
 
 const NAME = 'Claude Code Inspect'
@@ -58,22 +62,11 @@ export class AppTray {
   }
 }
 
-// Drawn here, as the app has no icon file and the main bundle ships as a single one. Grey reads on a dark and on a light
-// taskbar, and is the same bytes in either channel order
 function icon() {
-  const BARS  = [[1, 1, 9], [5, 6, 10], [3, 11, 8]] // a timeline's bars on a 16px grid: x, y, width, each 3px tall
-  const GREY  = Buffer.from([0x90, 0x90, 0x90, 0xff])
-  const image = nativeImage.createEmpty()
-  for (const scale of [1, 2]) {
-    const size   = 16 * scale
-    const pixels = Buffer.alloc(size * size * 4)
-    for (const [x, y, width] of BARS) {
-      for (let row = y * scale; row < (y + 3) * scale; row++) {
-        pixels.fill(GREY, (row * size + x * scale) * 4, (row * size + (x + width) * scale) * 4)
-      }
-    }
-    image.addRepresentation({ scaleFactor: scale, width: size, height: size, buffer: pixels })
-  }
+  if (process.platform === 'win32') return nativeImage.createFromPath(trayIco) // @windows of the PNGs Electron takes only the 1x, blurry on a scaled display
+  // Both sizes are added by hand: Electron pairs tray.png with tray@2x.png by their names, which the build changes
+  const image = nativeImage.createFromPath(tray)
+  image.addRepresentation({ scaleFactor: 2, buffer: fs.readFileSync(tray2x) })
   image.setTemplateImage(true) // @macOS the menu bar colors it itself
   return image
 }

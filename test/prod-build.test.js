@@ -22,7 +22,7 @@ describe('prod build (out/)', () => {
 
   it('compiles debug.js out entirely', () => {
     expect(read('main/main.js')).toContain('whenReady') // sanity: a real bundle, not vacuously empty
-    for (const file of fs.readdirSync(join(ROOT, 'out/main'))) { // the chunks too, as it could be split into its own
+    for (const file of fs.readdirSync(join(ROOT, 'out/main')).filter(file => file.endsWith('.js'))) { // the chunks too, as it could be split into its own
       const code = read(`main/${file}`)
       for (const marker of ['debug.js', 'remote-debugging-port', '9333', 'electron-devtools-installer']) {
         expect(code, file).not.toContain(marker) // strings that exist only in src/main/debug.js
