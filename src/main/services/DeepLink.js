@@ -3,9 +3,9 @@
 //
 // @windows  registered on every launch (#register) — the link arrives in a second launch's argv
 //           reg delete "HKCU\Software\Classes\claude-code-inspect" /f   # unregister
-// @macOS    not registered — only an .app bundle can own a scheme, and npx runs bare Electron;
-//           the `open-url` handler is wired so a packaged bundle would work as is
-//           (not the macOS shortcut stub: its shell script would get the URL event, not Electron)
+// @macOS    not registered — a bundle owns a scheme by declaring it in its plist, which the app's own bundle
+//           (updater.js) doesn't, and npx runs bare Electron; the `open-url` handler is wired so a bundle
+//           that declares it would work as is
 
 import { EventEmitter } from 'node:events'
 import { app } from 'electron'
