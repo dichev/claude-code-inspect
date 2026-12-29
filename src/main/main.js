@@ -16,8 +16,8 @@ const isFirstInstance = app.requestSingleInstanceLock()
 if (isFirstInstance) {
   let application = null
   let deepLink = null
-  optional('deep links', () => deepLink = new DeepLink().activate())
   updater.createShortcuts({ appId: 'com.dichev.claude-code-inspect', name: 'Claude Code Inspect', description: 'Browse your local Claude Code sessions', icon, schemes: [SCHEME] }) // never throws
+  optional('deep links', () => deepLink = new DeepLink().activate())
 
   app.whenReady().then(() => {
     if (!updater.inBundle) app.dock?.setIcon(icon) // @macOS on npm's Electron (npx, dev) the Dock would show Electron's; the app's bundle has its own

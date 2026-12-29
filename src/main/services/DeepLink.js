@@ -5,6 +5,8 @@
 //           reg delete "HKCU\Software\Classes\claude-code-inspect" /f   # unregister
 // @macOS    declared by the app's own bundle (updater.js) and claimed from inside it (#register) — the link arrives
 //           as an `open-url` event; none under npx or dev, which run npm's bare Electron, and only a bundle owns a scheme
+// @linux    declared by the app's menu entry (updater.js) and claimed for it (#register) — the link arrives in a second
+//           launch's argv; none under npx or dev, which write no entry
 
 import { EventEmitter } from 'node:events'
 import { app } from 'electron'
@@ -18,7 +20,8 @@ export class DeepLink extends EventEmitter {
   #pending = null
   #live    = false // the renderer has pulled the cold-start link, so later links can be pushed to it
 
-  // Call in the first instance before app.whenReady(), so cold-start URLs can be parked.
+  // Call in the first instance before app.whenReady(), so cold-start URLs can be parked,
+  // and after updater.createShortcuts(), which on @linux names the menu entry that links open.
   activate() {
     app.on('open-url', (e, url) => { e.preventDefault(); this.#deliver(findTarget([url])) }) // @macOS
     this.#register()
@@ -50,6 +53,7 @@ export class DeepLink extends EventEmitter {
     if (LAUNCH_MODE === LAUNCH_MODES.NPX_TEMP) return // an npx cache dir is deleted later — registering it leaves a dead handler
     if (process.platform === 'win32') app.setAsDefaultProtocolClient(SCHEME, process.execPath, [app.getAppPath()])
     if (updater.inBundle) app.setAsDefaultProtocolClient(SCHEME) // @macOS on npm's Electron it would claim the links for Electron
+    if (process.platform === 'linux' && LAUNCH_MODE !== LAUNCH_MODES.NPM_DEV) app.setAsDefaultProtocolClient(SCHEME)
   }
 }
 
