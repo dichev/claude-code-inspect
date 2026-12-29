@@ -1,17 +1,20 @@
 // One generic surface for the on/off features behind the StatusBar switches (StatusSwitch.jsx).
 // Each *Switch holds the feature logic and simply throws a friendly message on failure — #attempt
-// maps every outcome to the { ...status, error? } shape the renderer alerts and renders.
+// maps every outcome to the { ...status, error? } shape the renderer alerts and renders, and emits it as 'change'.
+import { EventEmitter } from 'node:events'
 import { ProxySwitch } from './ProxySwitch.js'
 import { StatuslineSwitch } from './StatuslineSwitch.js'
 import { ClaudeSettingsSwitch } from './ClaudeSettingsSwitch.js'
 import { ClaudeDirSwitch } from './ClaudeDirSwitch.js'
 import { McpSwitch } from './McpSwitch.js'
 import { LAUNCH_MODE, LAUNCH_MODES } from '../../paths.js'
-export class Switchers {
+
+export class Switchers extends EventEmitter {
   #switches
   #keepActive = { proxy: true, statusline: true, mcp: true } // toggle feature persisting on app quit — starts on, so a switch this run didn't activate is never undone by it
 
   constructor({ restart, mcp }) {
+    super()
     this.#switches = {
       proxy:      new ProxySwitch(),
       statusline: new StatuslineSwitch(),
@@ -50,11 +53,14 @@ export class Switchers {
 
   async #attempt(name, fn) {
     const sw = this.#get(name)
+    let failure = {}
     try {
       await fn(sw)
-      return this.status(name)
     } catch (err) {
-      return { ...await this.status(name), error: String(err?.message || err) }
+      failure = { error: String(err?.message || err) }
     }
+    const status = { ...await this.status(name), ...failure }
+    this.emit('change', name, status)
+    return status
   }
 }

@@ -77,6 +77,10 @@ export class MainWindow {
     this.win.focus()
   }
 
+  closeIfHidden() {
+    if (!this.win.isVisible() && !this.win.isMinimized()) this.win.close()
+  }
+
   toggle() { // the tray icon's click
     if (this.win.isVisible() && !this.win.isMinimized()) this.win.hide()
     else this.focus()

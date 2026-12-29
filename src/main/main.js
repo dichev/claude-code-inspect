@@ -21,7 +21,7 @@ if (isFirstInstance) {
 
   app.whenReady().then(() => {
     if (!updater.inBundle) app.dock?.setIcon(icon) // @macOS on npm's Electron (npx, dev) the Dock would show Electron's; the app's bundle has its own
-    // An npx run is a tryout that mustn't be left running by surprise: it gets no tray, nor the choice of one
+    // An npx run is a tryout that mustn't be left running by surprise: it gets no tray
     application = new Application({ deepLink, withTray: LAUNCH_MODE !== LAUNCH_MODES.NPX_TEMP })
     application.start()
     new Legacy({ switchers: application.switchers }).migrate()

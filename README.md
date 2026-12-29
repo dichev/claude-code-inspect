@@ -64,7 +64,7 @@ Install the bundled Claude Code status line to see context usage, token counts, 
 ```
 
 ## Bonus - an MCP server
-Turn on **MCP tools** in the status bar and Claude Code can ask the app about your past sessions - what they cost, what was said in them, what filled their context - with the same numbers the app shows, while it's open:
+Turn on **MCP tools** in the status bar and Claude Code can ask the app about your past sessions - what they cost, what was said in them, what filled their context - with the same numbers the app shows. It works while the app is running, so with it on, closing the window leaves the app in the tray (not in an `npx` run):
 ```text
 > What did my Claude Code usage cost this week, and which project ate most of it?
 ```

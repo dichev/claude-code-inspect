@@ -1,5 +1,5 @@
 // AppTray keeps the app running behind a tray icon: while the icon is up the window hides on close. These tests pin that
-// this follows the saved choice, that the icon leads back to the window, and that a quit always gets through.
+// it's up only while turned on, that the icon leads back to the window, and that a quit always gets through.
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const { saved, trays, hints } = vi.hoisted(() => ({ saved: {}, trays: [], hints: [] }))
@@ -24,33 +24,38 @@ vi.mock('electron', () => ({
 import { app } from 'electron'
 import { AppTray } from '../src/main/windows/AppTray.js'
 
-// the app as launched with what config.json holds
+// the app as launched with the MCP tools on
 function launch() {
-  const window = { focus: vi.fn(), toggle: vi.fn(), closeToTray: null }
+  const window = { focus: vi.fn(), toggle: vi.fn(), closeIfHidden: vi.fn(), closeToTray: null }
   const tray = new AppTray({ window })
   tray.start()
+  tray.set(true)
   return { tray, window }
 }
 
 beforeEach(() => {
   vi.clearAllMocks()
-  delete saved.keepInTray
   delete saved.trayHintShown
   trays.length = 0
   hints.length = 0
 })
 
 describe('AppTray', () => {
-  it('is on from the first launch, until turned off, and remembers either', () => {
+  it('hides the window on close only while on, with one icon however often it is turned on', () => {
     const { tray, window } = launch()
-    expect([tray.enabled, !!window.closeToTray, trays.length]).toEqual([true, true, 1])
+    tray.set(true)
+    expect([!!window.closeToTray, trays.length]).toEqual([true, 1])
 
     tray.set(false)
-    expect([tray.enabled, window.closeToTray, trays.length]).toEqual([false, null, 0])
-    expect(launch().tray.enabled).toBe(false)
+    expect([window.closeToTray, trays.length]).toEqual([null, 0])
+  })
 
-    tray.set(true)
-    expect(launch().tray.enabled).toBe(true)
+  it('leaves no hidden window behind when turned off, but never closes one during a quit', () => {
+    const { tray, window } = launch()
+    tray.set(false)
+    expect(window.closeIfHidden).toHaveBeenCalledTimes(1)
+    tray.set(false) // the MCP switch undone on quit, its window already gone
+    expect(window.closeIfHidden).toHaveBeenCalledTimes(1)
   })
 
   it('shows or hides the window on a click of the icon, and only opens it from the menu', () => {

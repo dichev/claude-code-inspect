@@ -46,7 +46,7 @@ const statuslineChanges = <pre>{`"statusLine": {
 
 const mcpTooltip = <>
   <p>Lets your Claude Code sessions list other sessions through this app, with their tokens and cost.</p>
-  <p>Works while this app is open.</p>
+  <p>Works while this app is running.</p>
 </>
 const mcpChanges = url => <pre>{`"mcpServers": {
   "claude-code-inspect": { "type": "http", "url": "${url}" }
@@ -229,7 +229,7 @@ export default function StatusBar({ sessionCount = 0, settings, mcpToolsShown, o
       <StatusSwitch service={proxy} warn={!!proxyDown} tooltip={proxyTooltip} changes={proxyChanges}>
         Capture proxy : <span className="statusbar-state">{proxy.on ? 'ON' : proxyDown ? 'DOWN' : 'off'}</span>
       </StatusSwitch>
-      <StatusSwitch service={mcp} warn={!!mcpDown} tooltip={mcpTooltip} changes={mcpChanges(mcp.status?.url)} changesTitle="Changes in ~/.claude.json" keepLabel="Stay registered after the app closes">
+      <StatusSwitch service={mcp} warn={!!mcpDown} tooltip={mcpTooltip} changes={mcpChanges(mcp.status?.url)} changesTitle="Changes in ~/.claude.json" keepLabel="Keep available after the window closes">
         MCP tools : <span className="statusbar-state">{mcp.on ? 'ON' : mcpDown ? 'DOWN' : 'off'}</span>
         <button type="button" className={`statusbar-icon${mcpToolsShown ? ' active' : ''}`} onClick={onToggleMcpTools} aria-label="MCP tools debug panel" aria-pressed={!!mcpToolsShown} data-tooltip-content="MCP tools debug panel">
           <Wrench size={12} />

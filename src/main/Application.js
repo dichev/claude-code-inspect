@@ -6,7 +6,7 @@ import { Switchers } from './services/switchers/Switchers.js'
 import { RateLimits } from './services/RateLimits.js'
 import { UsageInsights } from './services/UsageInsights.js'
 import { MainWindow } from './windows/MainWindow.js'
-import { AppTray, TRAY_NAME } from './windows/AppTray.js'
+import { AppTray } from './windows/AppTray.js'
 import { McpEndpoint } from './mcp/McpEndpoint.js'
 import { McpClient } from './mcp/McpClient.js'
 import { updater } from './updater.js'
@@ -31,7 +31,7 @@ export class Application {
   start() {
     const { deepLink, win, tray, agentRunner, workHours, sessionsService, rateLimits, usageInsights, mcp, mcpClient, switchers } = this
 
-    tray?.start() // before the menu, whose checkbox shows it
+    tray?.start()
     Menu.setApplicationMenu(this.#buildMenu())
 
     // main → renderer
@@ -40,6 +40,9 @@ export class Application {
     sessionsService.on('activity', () => { rateLimits.markActive(); usageInsights.markActive() })
     usageInsights.start()
     deepLink?.on('open', target => this.showSession(target))
+
+    const trayFollowsMcp = ({ running, configured, keepActive }) => tray?.set(running && configured && keepActive)
+    switchers.on('change', (name, status) => { if (name === 'mcp') trayFollowsMcp(status) })
 
     // renderer → main
     ipcMain.handle('sessions:list', (_e, date, granularity) => sessionsService.list(date, granularity))
@@ -78,7 +81,7 @@ export class Application {
 
     // Finish wiring before starting services or loading the renderer.
     sessionsService.start()
-    mcp.start().catch(err => console.warn('[mcp] not serving:', err.message))
+    mcp.start().catch(err => console.warn('[mcp] not serving:', err.message)).then(() => switchers.status('mcp')).then(trayFollowsMcp)
     const window = win.create()
     window.on('hide', () => sessionsService.pause()) // in the tray: nobody to keep the period fresh for
     window.on('show', () => sessionsService.resume())
@@ -110,7 +113,7 @@ export class Application {
   }
 
   #buildMenu() {
-    const { win, tray, switchers } = this
+    const { win, switchers } = this
     const changeDir = dir => switchers.activate('claudedir', dir)
     return Menu.buildFromTemplate([
       ...(process.platform === 'darwin' ? [{ role: 'appMenu' }] : []), // @macOS
@@ -125,10 +128,6 @@ export class Application {
             label: p, type: 'checkbox', checked: p === CLAUDE_DIR, click: () => changeDir(p),
           })),
           { type: 'separator' },
-          ...(tray ? [
-            { label: `Keep running in the ${TRAY_NAME}`, type: 'checkbox', checked: tray.enabled, click: item => tray.set(item.checked) },
-            { type: 'separator' },
-          ] : []),
           { role: 'quit' },
         ],
       },

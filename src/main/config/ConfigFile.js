@@ -3,7 +3,7 @@ import {homedir} from 'node:os'
 import {join} from 'node:path'
 import { sync as writeFileAtomic } from 'write-file-atomic'
 
-// ~/.claude-code-inspect/config.json — this app's own preferences (claudeDir, recents, work_hours, keepInTray)
+// ~/.claude-code-inspect/config.json — this app's own preferences (claudeDir, recents, work_hours, trayHintShown)
 class ConfigFile {
   dataDir    = join(homedir(), '.claude-code-inspect')
   configFile = join(this.dataDir, 'config.json')
